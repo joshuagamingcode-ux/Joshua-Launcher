@@ -75,7 +75,7 @@ is waived: the size, signature and embedded-data checks still run on them.
 
 Outside the repository, configured in `victory.toml`: `game_dir` (the
 user's dump), `test_titles`, and `cache_dir` for everything derived
-(default `%LOCALAPPDATA%\jlauncher\cache`).
+(default `%LOCALAPPDATA%\JoshuaLauncher\cache`).
 
 ## Enforcement
 

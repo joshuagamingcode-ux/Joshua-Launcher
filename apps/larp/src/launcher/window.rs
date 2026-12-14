@@ -876,14 +876,14 @@ const WIDGETS: [Widget; 71] = [
         Scope::Settings(SettingsSub::Game),
         "CHOOSE FOLDER",
         [836, 508, 140, 34],
-        "Where translated shaders and compiled pipelines are kept. Pick a folder on a faster or larger drive; the next runs fill it there. The default is %LOCALAPPDATA%\\jlauncher\\cache.",
+        "Where translated shaders and compiled pipelines are kept. Pick a folder on a faster or larger drive; the next runs fill it there. The default is %LOCALAPPDATA%\\JoshuaLauncher\\cache.",
     ),
     button(
         What::CacheDefault,
         Scope::Settings(SettingsSub::Game),
         "DEFAULT",
         [982, 508, 134, 34],
-        "Goes back to the default shader cache folder (%LOCALAPPDATA%\\jlauncher\\cache). Nothing is deleted; the next runs rebuild there.",
+        "Goes back to the default shader cache folder (%LOCALAPPDATA%\\JoshuaLauncher\\cache). Nothing is deleted; the next runs rebuild there.",
     ),
     // --- Profiles tab ---
     button(
@@ -5485,7 +5485,7 @@ fn act(window: HWND, what: What) {
             let c = with(|s| {
                 s.choices.cache_dir.clear();
                 s.status = i18n::tr(
-                    "Shader cache folder: default (%LOCALAPPDATA%\\jlauncher\\cache).",
+                    "Shader cache folder: default (%LOCALAPPDATA%\\JoshuaLauncher\\cache).",
                 )
                 .to_owned();
                 s.choices.clone()

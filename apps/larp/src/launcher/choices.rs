@@ -93,7 +93,7 @@ pub(super) struct Choices {
     pub data_dir: String,
     /// The folder translated shaders and compiled pipelines are kept in
     /// (`LARP_CACHE_DIR`); `""` is Joshua Launcher's default
-    /// (`%LOCALAPPDATA%\jlauncher\cache`).
+    /// (`%LOCALAPPDATA%\JoshuaLauncher\cache`).
     pub cache_dir: String,
     /// The launcher in Spanish (the default); `false` is English.
     pub spanish: bool,
