@@ -193,8 +193,8 @@ All measured on the same route; none helped on this card:
 
 ### One-click setup
 
-Download `JoshuaLauncher.exe` and double-click it. On its first start a **setup wizard** (English
-and 中文) does the rest:
+Download `JoshuaLauncher.exe` and double-click it. On its first start a **setup wizard** (Spanish
+and English) does the rest:
 
 1. **Checks your PC**: Windows, graphics card and driver (version and age), memory, page file,
    processor, disk. It has a **Fix** button for the page file, and links to the driver page and
@@ -343,7 +343,7 @@ world yet), and missions, traffic, weather and damage are each player's own.
 | **Settings → Game** | Game path, skip the intro, button prompts, clear caches, build pipelines |
 | **Settings → Keyboard & Mouse** | Controls (auto, mouse and keyboard, controller), mouse sensitivity, invert Y, invert wheel, vehicle camera auto-center, keyboard driving, and every key binding (click a key, press the new one) |
 | **Profiles** | Save profiles: new, duplicate, rename, delete, open folder; **Saves folder** puts saves, profiles and settings in a folder of your choice (the current ones can be copied there); **Import Xbox save** brings in saves copied off an Xbox (a save tool's export, its `.zip` or the `container-index.json` in its folder) into the active profile, after backing its saves up |
-| **中文 / EN** (top bar) | The launcher in Simplified Chinese or English |
+| **EN / ES** (top bar) | The launcher in Spanish (default) or English |
 
 The frame cap, upscaler and frame generation chosen here start the game but stay changeable in game
 (F1 or F10); a change made there shows in the launcher next time. Key bindings and mouse settings are
