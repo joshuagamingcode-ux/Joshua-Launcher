@@ -870,6 +870,13 @@ fn first_start(home: Option<&Path>) -> bool {
     home.is_some_and(|h| !h.join("launcher.txt").exists())
 }
 
+/// Whether closing the setup wizard opens the launcher: only once settings
+/// are saved (installed or configured before). Closing a first-run wizard
+/// with nothing configured exits instead of opening an empty launcher.
+fn open_launcher_after_setup(home: Option<&Path>) -> bool {
+    !first_start(home)
+}
+
 /// Asks whether to update to `release` now.
 fn ask_update(release: &update::Release) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{IDYES, MB_ICONINFORMATION, MB_YESNO, MessageBoxW};
@@ -897,9 +904,9 @@ pub(crate) fn run_setup() -> Result<()> {
 /// single-instance hold let go first).
 fn start_from_setup(instance: SingleInstanceGuard) -> Result<bool> {
     match setup::run() {
-        // Closed without installing: the launcher, as before the wizard (the
-        // program where it is; its settings are kept when it is closed).
-        setup::Outcome::Closed => Ok(true),
+        // Closed without installing: open the launcher only when it is already
+        // configured; a first-start wizard closed with nothing set up exits.
+        setup::Outcome::Closed => Ok(open_launcher_after_setup(home().ok().as_deref())),
         setup::Outcome::Restarted => Ok(false),
         setup::Outcome::Start(exe) => {
             let me = std::fs::canonicalize(larp()).ok();
@@ -928,6 +935,21 @@ mod tests {
         std::fs::write(dir.join("launcher.txt"), "exe=x\n").unwrap();
         assert!(!first_start(Some(&dir)));
         assert!(!first_start(None));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn closing_setup_opens_the_launcher_only_when_configured() {
+        let dir = std::env::temp_dir().join(format!("jl-setup-closed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // First start, nothing chosen yet: closing the wizard exits.
+        assert!(!open_launcher_after_setup(Some(&dir)));
+        // Once settings exist (installed, or a configured copy): the launcher opens.
+        std::fs::write(dir.join("launcher.txt"), "language=es\n").unwrap();
+        assert!(open_launcher_after_setup(Some(&dir)));
+        // Without a known home folder the wizard cannot check settings, as before.
+        assert!(open_launcher_after_setup(None));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

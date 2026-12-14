@@ -1118,6 +1118,29 @@ fn browse_dir(hwnd: HWND) {
     }
 }
 
+/// Asks before closing the wizard when nothing has been configured yet.
+/// Returns true when it may close.
+fn confirm_cancel(hwnd: HWND) -> bool {
+    if !super::first_start(super::home().ok().as_deref()) {
+        return true;
+    }
+    let text = t(
+        "Joshua Launcher is not set up yet.\n\nExit without installing? Nothing will be changed, and setup will be offered again next time.",
+        "Joshua Launcher aún no está configurado.\n\n¿Salir sin instalar? No se cambiará nada y la próxima vez se volverá a mostrar la configuración.",
+    );
+    let title = t("Cancel setup", "Cancelar configuración");
+    let (text, title) = (wide(text), wide(title));
+    // SAFETY: NUL-terminated texts; a plain Yes/No question over our window.
+    unsafe {
+        MessageBoxW(
+            hwnd,
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
+        ) == IDYES
+    }
+}
+
 fn go(hwnd: HWND, page: Page) {
     let installed = with(|s| {
         s.page = page;
@@ -1141,6 +1164,9 @@ fn act(hwnd: HWND, a: Act) {
             redraw(hwnd);
         }
         Act::Cancel => {
+            if !confirm_cancel(hwnd) {
+                return;
+            }
             // SAFETY: our window.
             unsafe { DestroyWindow(hwnd) };
         }
@@ -1376,6 +1402,11 @@ extern "system" fn proc_(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT 
             }
             0
         }
+        WM_CLOSE => {
+            // The title-bar X and Alt+F4 go through the same check as Cancel.
+            act(hwnd, Act::Cancel);
+            0
+        }
         WM_DESTROY => {
             // SAFETY: ends this thread's message loop.
             unsafe { PostQuitMessage(0) };
@@ -1501,7 +1532,11 @@ fn run_at(first: Page, release: Option<super::update::Release>) -> Outcome {
         UnregisterClassW(class.as_ptr(), instance);
         match state {
             Some(s) if s.restarted => Outcome::Restarted,
-            Some(s) => s.outcome.unwrap_or(Outcome::Closed),
+            Some(s) => s.outcome.unwrap_or_else(|| {
+                // Installed already and the window was closed instead of
+                // pressing Start: start the installed copy as Finish does.
+                s.installed.clone().map_or(Outcome::Closed, Outcome::Start)
+            }),
             None => Outcome::Closed,
         }
     }
