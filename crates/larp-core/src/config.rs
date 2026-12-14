@@ -134,9 +134,9 @@ pub fn data_root_in(local: &Path) -> PathBuf {
 
 /// Root for caches and default data when no environment variable says
 /// otherwise: `%LOCALAPPDATA%/JoshuaLauncher` on Windows (the launcher's own
-/// folder, next to its `data`), else `$XDG_CACHE_HOME/jlauncher` or
-/// `~/.cache/jlauncher`. Kept apart from `%LOCALAPPDATA%\larp`, which larp and
-/// other forks may use.
+/// folder, next to its `data`), else `$XDG_CACHE_HOME/JoshuaLauncher` or
+/// `~/.cache/JoshuaLauncher`. Kept apart from `%LOCALAPPDATA%\larp`, which larp
+/// and other forks may use.
 pub fn default_root() -> Option<PathBuf> {
     if let Some(local) = std::env::var_os("LOCALAPPDATA") {
         // Same folder as the launcher's own, carrying over an older one.
@@ -145,7 +145,7 @@ pub fn default_root() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
-    Some(base.join("jlauncher"))
+    Some(base.join(APP_DIR))
 }
 
 /// `%LOCALAPPDATA%/JoshuaLauncher/<name>` on Windows (the XDG or home cache
