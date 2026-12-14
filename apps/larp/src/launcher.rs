@@ -132,20 +132,29 @@ fn probe_cache(window: HWND, c: Choices) {
     });
 }
 
+/// The cache folder runs use: the one chosen in the launcher, else an
+/// `LARP_CACHE_DIR` from the environment, else the launcher's own default
+/// `%LOCALAPPDATA%\jlauncher\cache` (apart from `%LOCALAPPDATA%\larp\cache`,
+/// which larp and other forks may use).
+pub(super) fn cache_dir(chosen: &str) -> Result<PathBuf> {
+    if !chosen.trim().is_empty() {
+        return Ok(PathBuf::from(chosen.trim()));
+    }
+    if let Some(v) = std::env::var_os("LARP_CACHE_DIR").filter(|v| !v.is_empty()) {
+        return Ok(PathBuf::from(v));
+    }
+    Ok(larp_core::config::default_root()
+        .context("no LOCALAPPDATA")?
+        .join("cache"))
+}
+
 fn probe_cache_sync(c: &Choices) -> Result<CacheHealth> {
     // larp keeps its cache itself (`LARP_CACHE_DIR`, else
-    // `%LOCALAPPDATA%\larp\cache`) and translates shaders as the game runs:
-    // always ready to start. What it holds is counted for the Game & Cache
-    // page: the translated shaders (`shaders\`) and the pipelines kept made
-    // at the start (`pipelines\drawn-pipelines.txt`, one a line).
-    let cache = if c.cache_dir.trim().is_empty() {
-        std::env::var_os("LARP_CACHE_DIR")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-    } else {
-        Some(PathBuf::from(c.cache_dir.trim()))
-    }
-    .or_else(|| std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("larp").join("cache")));
+    // `%LOCALAPPDATA%\jlauncher\cache`) and translates shaders as the game
+    // runs: always ready to start. What it holds is counted for the Game &
+    // Cache page: the translated shaders (`shaders\`) and the pipelines kept
+    // made at the start (`pipelines\drawn-pipelines.txt`, one a line).
+    let cache = cache_dir(&c.cache_dir).ok();
     let (mut shaders, mut used) = (0usize, 0usize);
     if let Some(cache) = cache {
         let mut stack = vec![cache.join("shaders")];
@@ -303,10 +312,13 @@ fn job_env(
     put("LARP_GAME_DIR", dir.to_string_lossy().into_owned());
     let data = data_dir()?;
     put("LARP_DATA_DIR", data.to_string_lossy().into_owned());
-    // The folder chosen in the launcher's Game & Cache page, when one is.
-    if !c.cache_dir.trim().is_empty() {
-        put("LARP_CACHE_DIR", c.cache_dir.trim().to_owned());
-    }
+    // The folder chosen in the launcher's Game & Cache page, else the
+    // environment's, else `%LOCALAPPDATA%\jlauncher\cache`: always explicit so
+    // the run never falls back to larp's own `%LOCALAPPDATA%\larp\cache`.
+    put(
+        "LARP_CACHE_DIR",
+        cache_dir(&c.cache_dir)?.to_string_lossy().into_owned(),
+    );
     // FSR 4 Lite and other FidelityFX builds of the user's own (none is
     // shipped): a `fidelityfx` folder in the game's folder with FidelityFX's
     // loader in it is used in place of the bundled `fsr\`, as Joshua Launcher v2

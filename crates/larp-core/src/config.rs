@@ -129,14 +129,30 @@ pub fn data_root_in(local: &Path) -> PathBuf {
     dir
 }
 
-/// `%LOCALAPPDATA%/larp/<name>` (elsewhere the XDG or home cache).
-fn default_dir(name: &str) -> Result<PathBuf> {
+/// The engine's own folder name under the user directory. Kept apart from
+/// `larp` (and other forks) so caches and settings never collide.
+const DIR_NAME: &str = "jlauncher";
+
+/// Root for caches and default data when no environment variable says
+/// otherwise: `%LOCALAPPDATA%/jlauncher` on Windows (elsewhere the XDG or
+/// home cache).
+pub fn default_root() -> Option<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA")
         .or_else(|| std::env::var_os("XDG_CACHE_HOME"))
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .context("cannot determine a user directory; set LARP_CACHE_DIR and LARP_DATA_DIR")?;
-    Ok(base.join("larp").join(name))
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
+    Some(default_root_in(&base))
+}
+
+fn default_root_in(base: &Path) -> PathBuf {
+    base.join(DIR_NAME)
+}
+
+/// `%LOCALAPPDATA%/jlauncher/<name>` (elsewhere the XDG or home cache).
+fn default_dir(name: &str) -> Result<PathBuf> {
+    Ok(default_root()
+        .context("cannot determine a user directory; set LARP_CACHE_DIR and LARP_DATA_DIR")?
+        .join(name))
 }
 
 #[cfg(test)]
@@ -267,6 +283,14 @@ mod tests {
         assert_eq!(data_root_in(&local), kept);
         assert!(legacy.is_dir());
         let _ = std::fs::remove_dir_all(&local);
+    }
+
+    #[test]
+    fn default_folders_live_under_jlauncher() {
+        let local = Path::new(r"C:\Users\me\AppData\Local");
+        assert_eq!(default_root_in(local), local.join("jlauncher"));
+        assert_eq!(default_root_in(local).join("cache"), local.join("jlauncher").join("cache"));
+        assert!(!default_root_in(local).ends_with("larp"));
     }
 
     #[test]

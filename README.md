@@ -12,7 +12,7 @@ What is different in this fork:
 - **RX 9060 XT defaults:** FSR 4 at Quality, 60 fps cap, Series X. (FSR 3.1 is still a choice.)
 - **Shader cache folder picker:** Settings → Game & Cache lets you choose where translated shaders
   and compiled pipelines are stored (`LARP_CACHE_DIR`), and Clear Caches empties that folder.
-  Default stays `%LOCALAPPDATA%\larp\cache`.
+  Default is `%LOCALAPPDATA%\jlauncher\cache` (apart from larp and other forks).
 - **Auto-update** goes to
   [joshuagamingcode-ux/Joshua-Launcher](https://github.com/joshuagamingcode-ux/Joshua-Launcher/releases/latest).
 - Saves, settings and profiles stay in `%LOCALAPPDATA%\JoshuaLauncher`, so existing data carries over.
@@ -381,7 +381,7 @@ lines such as `LARP_HDR=1`.
 | `%LOCALAPPDATA%\JoshuaLauncher\data\<TitleId>\settings.ini` | larp's settings |
 | `%LOCALAPPDATA%\JoshuaLauncher\launcher.txt`, `overlay.txt` | The launcher's and the drawer's choices |
 | `%LOCALAPPDATA%\JoshuaLauncher\logs\launcher-output.txt` | The last run's output (earlier ones `.1` to `.5`) |
-| `%LOCALAPPDATA%\larp\cache` | Shader and pipeline caches (the launcher's **Clear caches**) |
+| `%LOCALAPPDATA%\jlauncher\cache` | Shader and pipeline caches (the launcher's **Clear caches**) |
 
 For a bug report: `JoshuaLauncher.exe zip-logs` packs the logs and crash records (your user
 name taken out).

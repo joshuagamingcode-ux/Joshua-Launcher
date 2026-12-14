@@ -19,7 +19,7 @@ const ASSET: &str = "JoshuaLauncher.exe";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// This build's release tag (`JOSHUA_VERSION` when it was built, e.g.
-/// `v1.1.1`), else the package version with its `v`.
+/// `v1.1.2`), else the package version with its `v`.
 pub(super) fn current() -> &'static str {
     option_env!("JOSHUA_VERSION").unwrap_or(concat!("v", env!("CARGO_PKG_VERSION")))
 }

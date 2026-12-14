@@ -876,14 +876,14 @@ const WIDGETS: [Widget; 71] = [
         Scope::Settings(SettingsSub::Game),
         "CHOOSE FOLDER",
         [836, 508, 140, 34],
-        "Where translated shaders and compiled pipelines are kept. Pick a folder on a faster or larger drive; the next runs fill it there. The default is %LOCALAPPDATA%\\larp\\cache.",
+        "Where translated shaders and compiled pipelines are kept. Pick a folder on a faster or larger drive; the next runs fill it there. The default is %LOCALAPPDATA%\\jlauncher\\cache.",
     ),
     button(
         What::CacheDefault,
         Scope::Settings(SettingsSub::Game),
         "DEFAULT",
         [982, 508, 134, 34],
-        "Goes back to larp's default shader cache folder (%LOCALAPPDATA%\\larp\\cache). Nothing is deleted; the next runs rebuild there.",
+        "Goes back to the default shader cache folder (%LOCALAPPDATA%\\jlauncher\\cache). Nothing is deleted; the next runs rebuild there.",
     ),
     // --- Profiles tab ---
     button(
@@ -3508,24 +3508,19 @@ fn draw_settings(c: &Canvas, s: &State) {
             );
             let chosen = s.choices.cache_dir.trim();
             let (cache_shown, cache_col) = if chosen.is_empty() {
-                let default = std::env::var_os("LOCALAPPDATA")
-                    .map(|l| {
-                        PathBuf::from(l)
-                            .join("larp")
-                            .join("cache")
-                            .display()
-                            .to_string()
-                    })
-                    .unwrap_or_else(|| i18n::tr("larp's default folder").to_owned());
                 (
-                    format!(
-                        "{default}  ({})",
-                        if i18n::spanish() {
-                            "predeterminada"
-                        } else {
-                            "default"
-                        }
-                    ),
+                    match larp_core::config::default_root() {
+                        Some(root) => format!(
+                            "{}  ({})",
+                            root.join("cache").display(),
+                            if i18n::spanish() {
+                                "predeterminada"
+                            } else {
+                                "default"
+                            }
+                        ),
+                        None => i18n::tr("default folder").to_owned(),
+                    },
                     SUBTEXT,
                 )
             } else {
@@ -4346,7 +4341,9 @@ fn pick_cache_folder(window: HWND) {
     use windows_sys::Win32::UI::Shell::{
         BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS, BROWSEINFOW, SHBrowseForFolderW, SHGetPathFromIDListW,
     };
-    let title = wide("Choose the folder for translated shaders and compiled pipelines.");
+    let title = wide(i18n::tr(
+        "Choose the folder for translated shaders and compiled pipelines.",
+    ));
     let mut name = vec![0u16; 260];
     let info = BROWSEINFOW {
         hwndOwner: window,
@@ -5488,7 +5485,7 @@ fn act(window: HWND, what: What) {
             let c = with(|s| {
                 s.choices.cache_dir.clear();
                 s.status = i18n::tr(
-                    "Shader cache folder: larp's default (%LOCALAPPDATA%\\larp\\cache).",
+                    "Shader cache folder: default (%LOCALAPPDATA%\\jlauncher\\cache).",
                 )
                 .to_owned();
                 s.choices.clone()
