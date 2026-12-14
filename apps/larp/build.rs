@@ -90,7 +90,7 @@ fn main() {
 /// generic icon, and the taskbar and shortcuts take the `JL` icon.
 #[cfg(windows)]
 fn metadata() {
-    println!("cargo:rerun-if-changed=assets/joshua.ico");
+    println!("cargo:rerun-if-changed=assets/icono.ico");
     println!("cargo:rerun-if-changed=Cargo.toml");
     // FILEVERSION is MAJOR.MINOR.PATCH.0, from the package's own version.
     let part = |key: &str| {
@@ -103,7 +103,7 @@ fn metadata() {
         | (part("CARGO_PKG_VERSION_MINOR") << 32)
         | (part("CARGO_PKG_VERSION_PATCH") << 16);
     let mut res = winresource::WindowsResource::new();
-    res.set_icon("assets/joshua.ico")
+    res.set_icon("assets/icono.ico")
         .set("ProductName", "Joshua Launcher")
         .set("FileDescription", "Joshua Launcher: runs Xbox Series titles on Windows")
         .set("CompanyName", "Josue Pascual")

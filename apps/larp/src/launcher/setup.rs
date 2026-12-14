@@ -1415,6 +1415,7 @@ fn run_at(first: Page, release: Option<super::update::Release>) -> Outcome {
             hCursor: LoadCursorW(null_mut(), IDC_ARROW),
             lpszClassName: class.as_ptr(),
             hIcon: LoadIconW(instance, 1 as _),
+            hIconSm: LoadIconW(instance, 1 as _),
             ..Default::default()
         };
         RegisterClassExW(&wc);

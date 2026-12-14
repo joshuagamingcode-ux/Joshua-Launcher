@@ -6211,6 +6211,7 @@ pub(super) fn run() -> Result<()> {
             style: CS_DBLCLKS | CS_DROPSHADOW,
             lpfnWndProc: Some(procedure),
             hInstance: instance,
+            hIcon: LoadIconW(instance, 1 as _),
             lpszClassName: class.as_ptr(),
             ..Default::default()
         };
