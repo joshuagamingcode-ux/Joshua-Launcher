@@ -989,6 +989,25 @@ mod tests {
     }
 
     #[test]
+    fn default_cache_folder_lives_in_joshualauncher() {
+        assert_eq!(
+            cache_dir(r"E:\Chosen Cache").unwrap(),
+            PathBuf::from(r"E:\Chosen Cache")
+        );
+        if std::env::var_os("LARP_CACHE_DIR").is_none()
+            && std::env::var_os("LOCALAPPDATA").is_some()
+        {
+            let dir = cache_dir("").unwrap();
+            assert_eq!(dir, home().unwrap().join("cache"));
+            assert_eq!(dir.file_name().unwrap(), "cache");
+            assert_eq!(
+                dir.parent().unwrap().file_name().unwrap(),
+                "JoshuaLauncher"
+            );
+        }
+    }
+
+    #[test]
     fn single_instance_mutex_blocks_second_holder_and_releases_on_drop() {
         let name = format!("Local\\JoshuaLauncherTest_{}", std::process::id());
         let first = acquire_single_instance(&name);

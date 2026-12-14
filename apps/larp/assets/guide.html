@@ -7,7 +7,7 @@
 <style>
   :root {
     --night: #0b0c0f; --stage: #0e1014; --panel: #13161d; --hair: #22252d; --border: #2e3442;
-    --ink: #eef1f6; --sub: #aeb7c6; --dim: #7c8696; --accent: #f0b23a; --good: #4bc27b; --bad: #e05b66; --info: #5ca8f0;
+    --ink: #eef1f6; --sub: #aeb7c6; --dim: #7c8696; --accent: #ff2e4d; --good: #4bc27b; --bad: #e05b66; --info: #5ca8f0;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--stage); color: var(--sub); font: 16px/1.65 "Segoe UI", system-ui, sans-serif; }
@@ -37,13 +37,13 @@
   .tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .06em; border-radius: 10px; padding: 1px 9px; margin-right: 6px; vertical-align: 2px; }
   .measured { background: rgba(75,194,123,.15); color: var(--good); }
   .advice { background: rgba(92,168,240,.15); color: var(--info); }
-  .needed { background: rgba(240,178,58,.15); color: var(--accent); }
+  .needed { background: rgba(228,0,43,.15); color: var(--accent); }
   table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 15px; }
   th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--hair); vertical-align: top; }
   th { color: var(--ink); font-weight: 700; background: var(--panel); }
   ol.steps { counter-reset: s; list-style: none; padding: 0; }
   ol.steps > li { counter-increment: s; position: relative; padding: 2px 0 14px 48px; }
-  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 9px; background: rgba(240,178,58,.15); color: var(--accent); font-weight: 800; display: grid; place-items: center; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 9px; background: rgba(228,0,43,.15); color: var(--accent); font-weight: 800; display: grid; place-items: center; }
   [data-l] { display: none; }
   body.en [data-l="en"], body.es [data-l="es"] { display: revert; }
   @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { display: none; } }

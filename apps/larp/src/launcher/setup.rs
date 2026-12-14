@@ -569,35 +569,38 @@ fn make_shortcut(lnk: &Path, target: &Path, dir: &Path) -> bool {
 // The window: drawn as the launcher is (`window::Canvas`), in its colours
 // ---------------------------------------------------------------------------
 
-use super::window::{Canvas, paint_with, scaled};
+use super::window::{Canvas, fit_window, logical_at, paint_with, scaled, work_area};
 
-/// The launcher's palette (`window.rs`).
+/// The launcher's palette (`window.rs`): deep black, white text and AMD red.
 mod ink {
-    pub const INK: u32 = 0xeef1f6;
-    pub const SUBTEXT: u32 = 0xaeb7c6;
-    pub const DIM: u32 = 0x7c8696;
-    pub const FAINT: u32 = 0x5c6475;
-    pub const INK_DARK: u32 = 0x0b0c0f;
-    pub const ACCENT: u32 = 0xf0b23a;
-    pub const ACCENT_ARGB: u32 = 0xfff0b23a;
-    pub const ACCENT_HOT_ARGB: u32 = 0xfff7c35c;
+    pub const INK: u32 = 0xffffff;
+    pub const SUBTEXT: u32 = 0xcfd2d8;
+    pub const DIM: u32 = 0x9aa0aa;
+    pub const FAINT: u32 = 0x6b7280;
+    pub const INK_DARK: u32 = 0x0a0b0d;
+    pub const ACCENT: u32 = 0xe4002b;
+    pub const ACCENT_HOT: u32 = 0xff2e4d;
+    pub const ACCENT_ARGB: u32 = 0xffe4002b;
+    pub const ACCENT_HOT_ARGB: u32 = 0xffff2e4d;
     pub const GOOD: u32 = 0x4bc27b;
-    pub const DANGER: u32 = 0xe05b66;
-    pub const INFO: u32 = 0x5ca8f0;
-    pub const RAIL_ARGB: u32 = 0xff0b0c0f;
-    pub const STAGE_ARGB: u32 = 0xff0e1014;
-    pub const PANEL_ARGB: u32 = 0xff13161d;
-    pub const PANEL_HOT_ARGB: u32 = 0xff191d27;
-    pub const FIELD_ARGB: u32 = 0xff101319;
-    pub const FIELD_RGB: u32 = 0x101319;
-    pub const HAIRLINE_ARGB: u32 = 0xff22252d;
-    pub const BORDER_ARGB: u32 = 0xff2e3442;
-    pub const BORDER_HOT_ARGB: u32 = 0xff4c5569;
+    pub const DANGER: u32 = 0xff5a6e;
+    pub const INFO: u32 = 0xcfd2d8;
+    pub const RAIL_ARGB: u32 = 0xff000000;
+    pub const STAGE_ARGB: u32 = 0xff050506;
+    pub const PANEL_ARGB: u32 = 0xff141518;
+    pub const PANEL_HOT_ARGB: u32 = 0xff1e2025;
+    pub const FIELD_ARGB: u32 = 0xff0b0c0e;
+    pub const FIELD_RGB: u32 = 0x0b0c0e;
+    pub const HAIRLINE_ARGB: u32 = 0xff26282e;
+    pub const BORDER_ARGB: u32 = 0xff343740;
+    pub const BORDER_HOT_ARGB: u32 = 0xff565a66;
 }
 use ink::*;
 
-const W: i32 = 880;
-const H: i32 = 700;
+// Landscape layout, like the launcher itself: wider than tall so it fits any
+// monitor (the drawing scale shrinks it further when the screen is small).
+const W: i32 = 1080;
+const H: i32 = 640;
 const RAIL: i32 = 220;
 const X0: i32 = RAIL + 36;
 const CW: i32 = W - X0 - 36;
@@ -831,7 +834,7 @@ fn level_colour(l: Level) -> (u32, &'static str) {
     match l {
         Level::Good => (GOOD, t("OK", "OK")),
         Level::Note => (INFO, t("INFO", "INFO")),
-        Level::Warn => (ACCENT, t("CHECK", "REVISAR")),
+        Level::Warn => (ACCENT_HOT, t("CHECK", "REVISAR")),
         Level::Bad => (DANGER, t("PROBLEM", "PROBLEMA")),
     }
 }
@@ -1239,8 +1242,7 @@ fn act(hwnd: HWND, a: Act) {
 
 /// A client point in 96-DPI units.
 fn logical(x: i32, y: i32) -> (i32, i32) {
-    let one = scaled(1000) as f32 / 1000.0;
-    ((x as f32 / one) as i32, (y as f32 / one) as i32)
+    (logical_at(x), logical_at(y))
 }
 
 fn region_at(x: i32, y: i32) -> Option<Act> {
@@ -1399,6 +1401,9 @@ fn run_at(first: Page, release: Option<super::update::Release>) -> Outcome {
     if !super::window::start_drawing() {
         return Outcome::Closed;
     }
+    // Fit the landscape window in the screen's work area at the system DPI,
+    // leaving room for the title bar and borders.
+    fit_window(W, H, 24, 72);
     // SAFETY: plain Win32 calls on this thread; the class and window are ours.
     unsafe {
         let instance = GetModuleHandleW(null());
@@ -1416,10 +1421,15 @@ fn run_at(first: Page, release: Option<super::update::Release>) -> Outcome {
         let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
         let mut r = RECT { left: 0, top: 0, right: scaled(W), bottom: scaled(H) };
         AdjustWindowRect(&mut r, style, 0);
-        let (sw, sh) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
-        let (ww, wh) = (r.right - r.left, r.bottom - r.top);
+        let area = work_area();
+        let (aw, ah) = (area.right - area.left, area.bottom - area.top);
+        // Never larger than the work area, even if a window frame was bigger
+        // than expected, and always centred inside it.
+        let (ww, wh) = ((r.right - r.left).min(aw), (r.bottom - r.top).min(ah));
+        let wx = area.left + (aw - ww) / 2;
+        let wy = area.top + (ah - wh) / 2;
         let title = wide(&format!("Joshua Launcher · {}", t("Setup", "Configuración")));
-        let hwnd = CreateWindowExW(0, class.as_ptr(), title.as_ptr(), style, (sw - ww) / 2, (sh - wh) / 2, ww, wh, null_mut(), null_mut(), instance, null());
+        let hwnd = CreateWindowExW(0, class.as_ptr(), title.as_ptr(), style, wx, wy, ww, wh, null_mut(), null_mut(), instance, null());
         if hwnd.is_null() {
             return Outcome::Closed;
         }

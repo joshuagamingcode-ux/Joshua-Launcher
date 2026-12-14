@@ -3,7 +3,7 @@
 //!
 //! Designed in the **Tactical Slate** aesthetic matching the in-game F1 & F3
 //! overlays: matte obsidian surfaces, architectural `1px` hairlines, sharp
-//! `2px` geometry, and disciplined Amber accents - full-bleed
+//! `2px` geometry, and AMD red accents - full-bleed
 //! waterfront artwork with the embedded Joshua Launcher emblem on Play, a 4-column
 //! hairline telemetry strip + command bar, structured single-column AAA
 //! Settings with inline descriptions, and a dedicated Save Profiles manager.
@@ -118,7 +118,8 @@ const INK_DARK: u32 = 0x0a0b0d;
 const ACCENT: u32 = 0xe4002b;
 const ACCENT_HOT: u32 = 0xff2e4d;
 const GOOD: u32 = 0x4bc27b;
-const AMBER: u32 = 0xf0b23a;
+// Warnings use AMD red so the whole launcher keeps the black/white/red theme.
+const WARN: u32 = 0xff2e4d;
 const CLOSE_HOT: u32 = 0xc41230;
 const DANGER_FG: u32 = 0xff5a6e;
 const AMD_RED: u32 = 0xe4002b;
@@ -1054,6 +1055,9 @@ struct State {
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 static DPI: AtomicU32 = AtomicU32::new(96);
+/// Effective pixels per 96-DPI unit in thousandths: the system DPI scale,
+/// lowered when needed so the window fits in the monitor's work area.
+static SCALE: AtomicU32 = AtomicU32::new(1000);
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
     STATE
@@ -1063,8 +1067,48 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
         .map(f)
 }
 
+/// Effective pixels per 96-DPI unit.
+fn scale_factor() -> f32 {
+    SCALE.load(Ordering::Relaxed) as f32 / 1000.0
+}
+
+/// `v` 96-DPI units in pixels, with the fitted scale.
 fn px(v: i32) -> i32 {
-    v * DPI.load(Ordering::Relaxed) as i32 / 96
+    (v as f64 * SCALE.load(Ordering::Relaxed) as f64 / 1000.0).round() as i32
+}
+
+/// A physical pixel coordinate in 96-DPI logical units.
+pub(super) fn logical_at(v: i32) -> i32 {
+    (v as f64 * 1000.0 / SCALE.load(Ordering::Relaxed) as f64).round() as i32
+}
+
+/// The primary monitor's work area (screen without the taskbar), in pixels.
+pub(super) fn work_area() -> RECT {
+    let mut r = RECT {
+        left: 0,
+        top: 0,
+        right: 1024,
+        bottom: 768,
+    };
+    // SAFETY: a plain query filling our own rect.
+    unsafe {
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut r as *mut RECT).cast(), 0);
+    }
+    r
+}
+
+/// Picks the drawing scale for a window of `w`×`h` 96-DPI units: the system
+/// DPI scale, lowered when needed so the window fits in the work area with
+/// `margin_x`/`margin_y` pixels to spare (borders, title bar and breathing
+/// space). Call after [`DPI`] is stored.
+pub(super) fn fit_window(w: i32, h: i32, margin_x: i32, margin_y: i32) {
+    let dpi_scale = DPI.load(Ordering::Relaxed) as f64 / 96.0;
+    let area = work_area();
+    let avail_w = ((area.right - area.left) - margin_x).max(320) as f64;
+    let avail_h = ((area.bottom - area.top) - margin_y).max(240) as f64;
+    let fit = (avail_w / w as f64).min(avail_h / h as f64);
+    let scale = dpi_scale.min(fit).max(0.5);
+    SCALE.store((scale * 1000.0).round() as u32, Ordering::Relaxed);
 }
 
 fn colour(rgb: u32) -> COLORREF {
@@ -1505,23 +1549,23 @@ fn warm_jobs_for(cache: CacheHealth) -> Vec<Job> {
 fn cache_summary(health: CacheHealth) -> (String, u32) {
     match health {
         CacheHealth::Checking => ("Checking cache...".into(), SUBTEXT),
-        CacheHealth::Cold => ("Cache empty \u{2014} Translate & Warm needed".into(), AMBER),
+        CacheHealth::Cold => ("Cache empty \u{2014} Translate & Warm needed".into(), WARN),
         CacheHealth::NeedsWork(c) => match (!c.shaders_fresh, c.used_missing > 0) {
             (true, true) => (
                 format!(
                     "Shaders stale \u{00b7} {} used to warm",
                     fmt_num(c.used_missing)
                 ),
-                AMBER,
+                WARN,
             ),
-            (true, false) => ("Shaders out of date for current settings".into(), AMBER),
+            (true, false) => ("Shaders out of date for current settings".into(), WARN),
             (false, true) => (
                 format!(
                     "{} of {} used pipelines to warm",
                     fmt_num(c.used_missing),
                     fmt_num(c.used_total)
                 ),
-                AMBER,
+                WARN,
             ),
             (false, false) => ("Up to date".into(), GOOD),
         },
@@ -1634,7 +1678,7 @@ impl Canvas {
             unsafe {
                 GdipCreatePen1(
                     argb,
-                    width * DPI.load(Ordering::Relaxed) as f32 / 96.0,
+                    width * scale_factor(),
                     UnitPixel,
                     &mut pen,
                 );
@@ -1650,7 +1694,7 @@ impl Canvas {
         unsafe {
             GdipCreatePen1(
                 argb,
-                width * DPI.load(Ordering::Relaxed) as f32 / 96.0,
+                width * scale_factor(),
                 UnitPixel,
                 &mut pen,
             );
@@ -1685,7 +1729,7 @@ impl Canvas {
     }
 
     fn triangle_argb(&self, pts: [(f32, f32); 3], argb: u32) {
-        let scale = DPI.load(Ordering::Relaxed) as f32 / 96.0;
+        let scale = scale_factor();
         let poly = pts.map(|(x, y)| PointF {
             X: x * scale,
             Y: y * scale,
@@ -1886,7 +1930,7 @@ fn draw_top_bar(c: &Canvas, s: &State) {
         }
     }
 
-    // Flat architectural top-bar tabs (2px bottom amber underline) & rectangular window controls.
+    // Flat architectural top-bar tabs (2px bottom red underline) & rectangular window controls.
     for (n, w) in WIDGETS.iter().enumerate() {
         if w.scope != Scope::Global {
             continue;
@@ -2081,15 +2125,15 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
     let (bar_col, state_label, state_col) = if busy {
         (ACCENT, "WORKING", ACCENT)
     } else if !exe_ok {
-        (AMBER, "GAME EXECUTABLE MISSING", AMBER)
+        (WARN, "GAME EXECUTABLE MISSING", WARN)
     } else if is_error {
         (DANGER_FG, "LAST RUN ERROR", DANGER_FG)
     } else if matches!(s.cache, CacheHealth::Checking) {
         (DIM, "CHECKING CACHE", SUBTEXT)
     } else if !matches!(s.cache, CacheHealth::Warm(_)) {
-        (AMBER, "CACHE NEEDS WARM", AMBER)
+        (WARN, "CACHE NEEDS WARM", WARN)
     } else if s.pagefile.needs_attention() {
-        (AMBER, "PAGEFILE ATTENTION", AMBER)
+        (WARN, "PAGEFILE ATTENTION", WARN)
     } else {
         (GOOD, "READY TO LAUNCH", INK)
     };
@@ -2140,9 +2184,9 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
         (s.status.clone(), GOOD)
     } else if !exe_ok {
         if i18n::spanish() {
-            (format!("Selecciona {TITLE} para poder iniciar."), AMBER)
+            (format!("Selecciona {TITLE} para poder iniciar."), WARN)
         } else {
-            (format!("Select {TITLE} to enable launching."), AMBER)
+            (format!("Select {TITLE} to enable launching."), WARN)
         }
     } else if matches!(s.cache, CacheHealth::Cold | CacheHealth::NeedsWork(_)) {
         let (msg, col) = cache_summary(s.cache);
@@ -2164,7 +2208,7 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
                     "La memoria virtual de Windows es {} (se recomiendan 32 GB+) \u{00b7} Haz clic para configurarla",
                     s.pagefile.live_gb_text()
                 ),
-                AMBER,
+                WARN,
             )
         } else {
             (
@@ -2172,7 +2216,7 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
                     "Windows pagefile is {} (32 GB+ recommended) \u{00b7} Click for setup helper",
                     s.pagefile.live_gb_text()
                 ),
-                AMBER,
+                WARN,
             )
         }
     } else if s.pagefile.health() == PagefileHealth::PendingReboot {
@@ -2182,7 +2226,7 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
                     "Memoria virtual establecida en {} \u{00b7} Reinicia Windows antes de jugar para aplicarla",
                     s.pagefile.configured_text()
                 ),
-                AMBER,
+                WARN,
             )
         } else {
             (
@@ -2190,7 +2234,7 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
                     "Pagefile set to {} \u{00b7} Restart Windows before playing so it takes effect",
                     s.pagefile.configured_text()
                 ),
-                AMBER,
+                WARN,
             )
         }
     } else {
@@ -2261,13 +2305,13 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
         let bw = 412;
         let banner = [(WIDTH - bw) / 2, 62, bw, 24];
         c.slate_panel(banner, 0xe412151c, BORDER_CRISP_ARGB);
-        c.fill_rect_argb([banner[0], banner[1], 3, banner[3]], 0xff00_0000 | AMBER);
+        c.fill_rect_argb([banner[0], banner[1], 3, banner[3]], 0xff00_0000 | WARN);
         c.text(
             "NVIDIA GPU SUPPORT IS WIP  \u{00b7}  AUTO-COMPATIBILITY ACTIVE",
             [banner[0] + 8, banner[1], banner[2] - 12, banner[3]],
             10,
             700,
-            AMBER,
+            WARN,
             LINE | DT_CENTER,
         );
     }
@@ -2525,7 +2569,7 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
             11,
             600,
             if has_warn {
-                AMBER
+                WARN
             } else if hot {
                 GOOD
             } else {
@@ -2535,16 +2579,16 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
         );
 
         let (headline, hcol) = if !exe_ok {
-            ("Game executable missing".to_owned(), AMBER)
+            ("Game executable missing".to_owned(), WARN)
         } else if !matches!(s.cache, CacheHealth::Warm(_) | CacheHealth::Checking) {
             cache_summary(s.cache)
         } else if s.pagefile.health() == PagefileHealth::Low {
             (
                 format!("Low pagefile ({})", s.pagefile.live_gb_text()),
-                AMBER,
+                WARN,
             )
         } else if s.pagefile.health() == PagefileHealth::PendingReboot {
-            ("Restart Windows for pagefile".to_owned(), AMBER)
+            ("Restart Windows for pagefile".to_owned(), WARN)
         } else {
             cache_summary(s.cache)
         };
@@ -3000,7 +3044,7 @@ fn draw_settings_help(c: &Canvas, s: &State, active_idx: Option<usize>) {
                 format!("{} / 32 GB+ rec.", s.pagefile.live_gb_text())
             },
             if s.pagefile.needs_attention() {
-                AMBER
+                WARN
             } else {
                 GOOD
             },
@@ -3270,19 +3314,19 @@ fn draw_settings(c: &Canvas, s: &State) {
                 pf_box,
                 PANEL_BG_ARGB,
                 if pf_warn {
-                    0xff00_0000 | AMBER
+                    0xff00_0000 | WARN
                 } else {
                     HAIRLINE_ARGB
                 },
             );
             c.fill_rect_argb(
                 [pf_box[0], pf_box[1], 2, pf_box[3]],
-                0xff00_0000 | if pf_warn { AMBER } else { GOOD },
+                0xff00_0000 | if pf_warn { WARN } else { GOOD },
             );
             let pf_status = match s.pagefile.health() {
                 PagefileHealth::Ok => ("Pagefile OK (32 GB+)", GOOD),
-                PagefileHealth::PendingReboot => ("Restart Windows to apply", AMBER),
-                PagefileHealth::Low => ("Below 32 GB recommended", AMBER),
+                PagefileHealth::PendingReboot => ("Restart Windows to apply", WARN),
+                PagefileHealth::Low => ("Below 32 GB recommended", WARN),
             };
             c.text(
                 "WINDOWS PAGEFILE",
@@ -3340,14 +3384,14 @@ fn draw_settings(c: &Canvas, s: &State) {
 
             if s.choices.nvidia || s.gpu.as_ref().is_some_and(|g| g.vendor.is_nvidia()) {
                 let nv_box = [700, 406, 416, 68];
-                c.slate_panel(nv_box, PANEL_BG_ARGB, 0xff00_0000 | AMBER);
-                c.fill_rect_argb([nv_box[0], nv_box[1], 2, nv_box[3]], 0xff00_0000 | AMBER);
+                c.slate_panel(nv_box, PANEL_BG_ARGB, 0xff00_0000 | WARN);
+                c.fill_rect_argb([nv_box[0], nv_box[1], 2, nv_box[3]], 0xff00_0000 | WARN);
                 c.text(
                     "NVIDIA COMPATIBILITY MODE",
                     [nv_box[0] + 14, nv_box[1] + 10, nv_box[2] - 28, 16],
                     10,
                     700,
-                    AMBER,
+                    WARN,
                     LINE,
                 );
                 c.text("Enabled automatically on NVIDIA GPUs. NVIDIA support is still work in progress and may have visual or stability bugs.", [nv_box[0] + 14, nv_box[1] + 29, nv_box[2] - 28, 32], 11, 400, SUBTEXT, DT_WORDBREAK);
@@ -3366,7 +3410,7 @@ fn draw_settings(c: &Canvas, s: &State) {
             let (st_lbl, st_col) = if found {
                 ("BINARY VERIFIED", GOOD)
             } else {
-                ("NOT SELECTED", AMBER)
+                ("NOT SELECTED", WARN)
             };
             c.slate_panel([982, 61, 134, 22], PANEL_BG_ARGB, 0xff00_0000 | st_col);
             c.text(
@@ -3407,7 +3451,7 @@ fn draw_settings(c: &Canvas, s: &State) {
                 CacheHealth::Cold => (
                     "Not translated".into(),
                     "Run Translate Shaders first".into(),
-                    AMBER,
+                    WARN,
                     "None recorded".into(),
                     "Populates after first play or Warm All".into(),
                     DIM,
@@ -3431,13 +3475,13 @@ fn draw_settings(c: &Canvas, s: &State) {
                         (
                             "Rebuild needed".into(),
                             "Renderer settings changed since last build".into(),
-                            AMBER,
+                            WARN,
                         )
                     } else {
                         (
                             "Not translated".into(),
                             "Run Translate Shaders first".into(),
-                            AMBER,
+                            WARN,
                         )
                     };
                     let (pv, ps, pc) = if cnt.used_total == 0 {
@@ -3450,7 +3494,7 @@ fn draw_settings(c: &Canvas, s: &State) {
                         (
                             format!("{} to warm", fmt_num(cnt.used_missing)),
                             format!("{} total used pipelines recorded", fmt_num(cnt.used_total)),
-                            AMBER,
+                            WARN,
                         )
                     } else {
                         (
@@ -3909,7 +3953,7 @@ fn draw_bottom_dock(c: &Canvas, s: &State) {
 }
 
 fn draw_dropdown_popup(c: &Canvas, d: &OpenDropdown) {
-    // Crisp Tactical Slate dropdown menu with subtle drop shadow & 1px amber border.
+    // Crisp Tactical Slate dropdown menu with subtle drop shadow & 1px red border.
     let shadow = [
         d.popup_rect[0] - 1,
         d.popup_rect[1] + 3,
@@ -5562,8 +5606,7 @@ fn act(window: HWND, what: What) {
 
 unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let place = || {
-        let dpi = DPI.load(Ordering::Relaxed) as i32;
-        let [x, y] = [l & 0xffff, l >> 16 & 0xffff].map(|v| i32::from(v as u16 as i16) * 96 / dpi);
+        let [x, y] = [l & 0xffff, l >> 16 & 0xffff].map(|v| logical_at(i32::from(v as u16 as i16)));
         (x, y)
     };
     match message {
@@ -5769,8 +5812,7 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
             let hand = unsafe {
                 GetCursorPos(&mut at);
                 ScreenToClient(window, &mut at);
-                let dpi = DPI.load(Ordering::Relaxed) as i32;
-                let (cx, cy) = (at.x * 96 / dpi, at.y * 96 / dpi);
+                let (cx, cy) = (logical_at(at.x), logical_at(at.y));
                 with(|s| {
                     if let Some(drop) = &s.open_dropdown {
                         return drop.item_at(cx, cy).is_some();
@@ -6117,6 +6159,7 @@ pub(super) fn run() -> Result<()> {
         }
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
         DPI.store(GetDpiForSystem().max(96), Ordering::Relaxed);
+        fit_window(WIDTH, HEIGHT, 16, 24);
         anyhow::ensure!(
             GdiplusStartup(&mut token, &startup, null_mut()) == Ok,
             "GDI+ could not be started"
@@ -6177,8 +6220,9 @@ pub(super) fn run() -> Result<()> {
         );
         let style = WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU | WS_CLIPCHILDREN;
         let (w, h) = (px(WIDTH), px(HEIGHT));
-        let x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2;
-        let y = (GetSystemMetrics(SM_CYSCREEN) - h) / 2;
+        let area = work_area();
+        let x = area.left + ((area.right - area.left - w) / 2).max(0);
+        let y = area.top + ((area.bottom - area.top - h) / 2).max(0);
         let name = wide("Joshua Launcher");
         let window = CreateWindowExW(
             0,
