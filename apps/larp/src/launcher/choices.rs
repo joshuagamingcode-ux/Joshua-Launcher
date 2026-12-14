@@ -95,8 +95,8 @@ pub(super) struct Choices {
     /// (`LARP_CACHE_DIR`); `""` is larp's default
     /// (`%LOCALAPPDATA%\larp\cache`).
     pub cache_dir: String,
-    /// The launcher in Simplified Chinese.
-    pub chinese: bool,
+    /// The launcher in Spanish (the default); `false` is English.
+    pub spanish: bool,
     /// Mouse & keyboard: kept in `controls.ini` (`super::controls`), not in the
     /// launcher's own file.
     pub mouse: super::controls::Controls,
@@ -214,7 +214,7 @@ impl Default for Choices {
             controls_mode: 0,
             data_dir: String::new(),
             cache_dir: String::new(),
-            chinese: false,
+            spanish: true,
             mouse: super::controls::Controls::default(),
         }
     }
@@ -335,7 +335,8 @@ impl Choices {
         c.extra = own.get("extra").cloned().unwrap_or_default();
         c.data_dir = own.get("data_dir").cloned().unwrap_or_default();
         c.cache_dir = own.get("cache_dir").cloned().unwrap_or_default();
-        c.chinese = own.get("language").is_some_and(|v| v == "zh");
+        // Spanish is the default; only an explicit `en` switches to English.
+        c.spanish = own.get("language").map_or(true, |v| v != "en");
         if let Some(pos) = own.get("controls").and_then(|v| CONTROLS_MODES.iter().position(|(k, _)| k == v)) {
             c.controls_mode = pos;
         }
@@ -542,7 +543,7 @@ impl Choices {
             ("save_profile", self.save_profile.as_str()),
             ("data_dir", self.data_dir.as_str()),
             ("cache_dir", self.cache_dir.as_str()),
-            ("language", if self.chinese { "zh" } else { "en" }),
+            ("language", if self.spanish { "es" } else { "en" }),
             ("controls", CONTROLS_MODES.get(self.controls_mode).map_or("auto", |(k, _)| *k)),
             ("extra", self.extra.as_str()),
             // A 240 cap kept from here on was chosen (`Self::settle_old_cap`).
@@ -780,7 +781,7 @@ mod tests {
             controls_mode: 1,
             data_dir: r"D:\Saves\Joshua Launcher".into(),
             cache_dir: r"E:\ShaderCache".into(),
-            chinese: true,
+            spanish: false,
             mouse: super::super::controls::Controls::default(),
         };
         let menu = c.menu("cheats=1\nfsr_profile=quality\n");
@@ -1035,5 +1036,22 @@ mod tests {
         let s = extra("LARP_A=1 2 LARP_ B=3");
         assert_eq!(s["LARP_A"], "1 2 LARP_ B=3");
         assert_eq!(s.len(), 1);
+    }
+
+    #[test]
+    fn language_defaults_to_spanish() {
+        // No language choice yet (fresh install, or a file from before):
+        // Spanish. An explicit `en` is the only thing that selects English.
+        assert!(Choices::default().spanish);
+        assert!(Choices::read("", "").spanish);
+        assert!(Choices::read("language=es\n", "").spanish);
+        assert!(!Choices::read("language=en\n", "").spanish);
+        assert!(Choices::default().own().contains("language=es\n"));
+        let en = Choices {
+            spanish: false,
+            ..Choices::default()
+        };
+        assert!(en.own().contains("language=en\n"));
+        assert!(!Choices::read(&en.own(), "").spanish);
     }
 }

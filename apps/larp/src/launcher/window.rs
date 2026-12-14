@@ -100,6 +100,8 @@ const DOCK_H: i32 = HEIGHT - DOCK_Y;
 const RADIUS: i32 = 10;
 const RADIUS_BIG: i32 = 14;
 const BACKGROUND_BYTES: &[u8] = include_bytes!("../../assets/background.jpg");
+/// Home hero art shown in place of the old title text.
+const BANNER_BYTES: &[u8] = include_bytes!("../../assets/banner.png");
 
 // Joshua Launcher palette: deep black stage, white text and AMD red (as AMD
 // Adrenalin). 0xRRGGBB for GDI text; 0xAARRGGBB for GDI+ fills & hairlines.
@@ -442,8 +444,8 @@ const WIDGETS: [Widget; 71] = [
         what: What::Language,
         scope: Scope::Global,
         kind: Kind::WinBtn,
-        label: "\u{4e2d}\u{6587}",
-        help: "Switch the launcher between English and Chinese.",
+        label: "ES",
+        help: "Switch the launcher between Spanish and English.",
         at: [1010, 0, 54, 46],
     },
     Widget {
@@ -888,28 +890,28 @@ const WIDGETS: [Widget; 71] = [
         What::ImportXbox,
         Scope::Tab(Tab::Profiles),
         "IMPORT XBOX SAVE",
-        [480, 68, 148, 34],
+        [472, 68, 156, 34],
         "Imports saves copied off an Xbox (a save tool's export: its .zip, or the container-index.json in its folder) into the active save profile. Its current saves are backed up first.",
     ),
     button(
         What::SavesFolder,
         Scope::Tab(Tab::Profiles),
         "SAVES FOLDER",
-        [636, 68, 140, 34],
+        [636, 68, 152, 34],
         "Where saves, save profiles, their backups and the game's settings are kept. Pick a folder to move them; the current ones can be copied there.",
     ),
     button(
         What::SavesDefault,
         Scope::Tab(Tab::Profiles),
         "DEFAULT FOLDER",
-        [784, 68, 144, 34],
+        [796, 68, 140, 34],
         "Goes back to the default folder (%LOCALAPPDATA%\\JoshuaLauncher\\data). Nothing is deleted.",
     ),
     button(
         What::ProfileNew,
         Scope::Tab(Tab::Profiles),
         "+ NEW PROFILE",
-        [936, 68, 140, 34],
+        [944, 68, 132, 34],
         "Creates a new isolated save profile (empty for a fresh game, or copied from the active profile).",
     ),
     button(
@@ -945,6 +947,7 @@ const WIDGETS: [Widget; 71] = [
 /// Decoded GDI+ bitmaps kept for the process's life.
 struct Assets {
     background: usize,
+    banner: usize,
 }
 
 static ASSETS: OnceLock<Assets> = OnceLock::new();
@@ -976,7 +979,8 @@ fn decode_bitmap(bytes: &[u8]) -> (usize, u32, u32) {
 fn assets() -> &'static Assets {
     ASSETS.get_or_init(|| {
         let (background, _, _) = decode_bitmap(BACKGROUND_BYTES);
-        Assets { background }
+        let (banner, _, _) = decode_bitmap(BANNER_BYTES);
+        Assets { background, banner }
     })
 }
 
@@ -1195,12 +1199,12 @@ fn values_for(what: What, c: &Choices, save_profiles: &[ProfileInfo]) -> (Vec<St
                     .enumerate()
                     .map(
                         |(i, (_, fallback))| match (i, upscaler_render_size(i, out)) {
-                            (1, Some((rw, rh))) => format!("Quality ({rw}\u{00d7}{rh})"),
-                            (2, Some((rw, rh))) => format!("Balanced ({rw}\u{00d7}{rh})"),
-                            (3, Some((rw, rh))) => format!("Performance ({rw}\u{00d7}{rh})"),
-                            (4, Some((rw, rh))) => format!("Ultra Performance ({rw}\u{00d7}{rh})"),
-                            (5, Some((rw, rh))) => format!("Native ({rw}\u{00d7}{rh})"),
-                            _ => (*fallback).to_owned(),
+                            (1, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Quality")),
+                            (2, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Balanced")),
+                            (3, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Performance")),
+                            (4, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Ultra Performance")),
+                            (5, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Native")),
+                            _ => i18n::tr(fallback).to_owned(),
                         },
                     )
                     .collect();
@@ -1244,13 +1248,17 @@ fn values_for(what: What, c: &Choices, save_profiles: &[ProfileInfo]) -> (Vec<St
                         && let Some((mw, mh)) = crate::support::resolution::primary_monitor_size()
                     {
                         if super::choices::larp_takes((mw, mh)) {
-                            format!("Native ({mw}\u{00d7}{mh})")
+                            format!("{} ({mw}\u{00d7}{mh})", i18n::tr("Native"))
                         } else {
                             // Not one of the game's sizes: the game keeps its own.
-                            format!("Native ({mw}\u{00d7}{mh}: not offered, 4K)")
+                            format!(
+                                "{} ({mw}\u{00d7}{mh}: {})",
+                                i18n::tr("Native"),
+                                i18n::tr("not offered, 4K")
+                            )
                         }
                     } else {
-                        (*label).to_owned()
+                        i18n::tr(label).to_owned()
                     }
                 })
                 .collect();
@@ -1265,7 +1273,7 @@ fn values_for(what: What, c: &Choices, save_profiles: &[ProfileInfo]) -> (Vec<St
             {
                 pos
             } else {
-                names.push(format!("{cur} (Custom)"));
+                names.push(format!("{cur} ({})", i18n::tr("Custom")));
                 names.len() - 1
             };
             (names, at)
@@ -1279,7 +1287,12 @@ fn values_for(what: What, c: &Choices, save_profiles: &[ProfileInfo]) -> (Vec<St
                 .enumerate()
                 .map(|(i, (_, label))| {
                     let (thin, wide) = threads_for(i, cpus);
-                    format!("{label} ({thin} thin \u{00b7} {wide} wide)")
+                    format!(
+                        "{} ({thin} {} \u{00b7} {wide} {})",
+                        i18n::tr(label),
+                        i18n::tr("thin"),
+                        i18n::tr("wide")
+                    )
                 })
                 .collect();
             (names, c.threads.min(THREAD_PROFILES.len() - 1))
@@ -1293,13 +1306,13 @@ fn values_for(what: What, c: &Choices, save_profiles: &[ProfileInfo]) -> (Vec<St
         }
         What::HomeProfile => {
             if save_profiles.is_empty() {
-                return (vec!["Default (Player)".to_owned()], 0);
+                return (vec![format!("{} (Player)", i18n::tr("Default"))], 0);
             }
             let names: Vec<String> = save_profiles
                 .iter()
                 .map(|p| {
                     if p.is_default {
-                        format!("{} ({})", p.name, p.gamertag)
+                        format!("{} ({})", i18n::tr(&p.name), p.gamertag)
                     } else {
                         p.name.clone()
                     }
@@ -1687,70 +1700,6 @@ impl Canvas {
         }
     }
 
-    /// Draws `text` centred in `at` as a filled outline: a heavy rounded
-    /// stroke of `outline`, then the letters in `fill` (the old logo's look).
-    fn outlined_title(
-        &self,
-        text: &str,
-        at: [i32; 4],
-        em: f32,
-        fill: u32,
-        outline: u32,
-        outline_w: f32,
-    ) {
-        let [x, y, w, h] = at.map(|v| px(v) as f32);
-        let scale = DPI.load(Ordering::Relaxed) as f32 / 96.0;
-        let text = wide(text);
-        // SAFETY: GDI+ objects of ours on a live canvas, released below.
-        unsafe {
-            let mut family = null_mut();
-            for name in ["Arial Black", "Segoe UI Black", "Segoe UI"] {
-                if GdipCreateFontFamilyFromName(wide(name).as_ptr(), null_mut(), &mut family) == Ok
-                    && !family.is_null()
-                {
-                    break;
-                }
-            }
-            if family.is_null() {
-                return;
-            }
-            let mut format = null_mut();
-            GdipCreateStringFormat(0, 0, &mut format);
-            GdipSetStringFormatAlign(format, StringAlignmentCenter);
-            GdipSetStringFormatLineAlign(format, StringAlignmentCenter);
-            let mut path = null_mut();
-            GdipCreatePath(FillModeWinding, &mut path);
-            let rect = RectF {
-                X: x,
-                Y: y,
-                Width: w,
-                Height: h,
-            };
-            GdipAddPathString(
-                path,
-                text.as_ptr(),
-                -1,
-                family,
-                FontStyleBold,
-                em * scale,
-                &rect,
-                format,
-            );
-            let mut pen = null_mut();
-            GdipCreatePen1(outline, outline_w * scale, UnitPixel, &mut pen);
-            GdipSetPenLineJoin(pen, LineJoinRound);
-            GdipDrawPath(self.graphics, pen, path);
-            let mut brush = null_mut();
-            GdipCreateSolidFill(fill, &mut brush);
-            GdipFillPath(self.graphics, brush.cast(), path);
-            GdipDeleteBrush(brush.cast());
-            GdipDeletePen(pen);
-            GdipDeletePath(path);
-            GdipDeleteStringFormat(format);
-            GdipDeleteFontFamily(family);
-        }
-    }
-
     /// Draws a sharp matte Tactical Slate panel with `1px` architectural hairline border.
     fn slate_panel(&self, at: [i32; 4], fill: u32, border: u32) {
         self.round_argb(at, RADIUS, fill);
@@ -1766,6 +1715,21 @@ impl Canvas {
         unsafe {
             GdipDrawImageRectI(self.graphics, bitmap as *mut GpImage, x, y, w, h);
         }
+    }
+
+    /// Draws `bitmap` inside `at` clipped to rounded corners.
+    fn image_rounded(&self, bitmap: usize, at: [i32; 4], radius: i32) {
+        if bitmap == 0 {
+            return;
+        }
+        self.path(at, radius, |path| {
+            // SAFETY: path belongs to this canvas; the clip is reset right after.
+            unsafe {
+                GdipSetClipPath(self.graphics, path, CombineModeReplace);
+                self.image(bitmap, at);
+                GdipResetClip(self.graphics);
+            }
+        });
     }
 
     pub(super) fn text(
@@ -1959,7 +1923,7 @@ fn draw_top_bar(c: &Canvas, s: &State) {
                     c.fill_rect_argb(w.at, bg);
                 }
                 // The language button names the other language.
-                let label = if w.what == What::Language && i18n::chinese() { "EN" } else { w.label };
+                let label = if w.what == What::Language && i18n::spanish() { "EN" } else { w.label };
                 c.text(
                     label,
                     w.at,
@@ -2122,7 +2086,11 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
 
     if s.tab != Tab::Play {
         let prof_name = profiles::display_name(&s.choices.save_profile);
-        let tag_lbl = format!("SAVE: {}", prof_name.to_ascii_uppercase());
+        let tag_lbl = if i18n::spanish() {
+            format!("PARTIDA: {}", i18n::tr(&prof_name).to_ascii_uppercase())
+        } else {
+            format!("SAVE: {}", prof_name.to_ascii_uppercase())
+        };
         let pw = (tag_lbl.len() as i32 * 6 + 18).clamp(84, 190);
         let chip = [area[0] + 226, area[1] + 11, pw, 20];
         c.slate_panel(chip, PANEL_BG_ARGB, BORDER_CRISP_ARGB);
@@ -2150,38 +2118,88 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
     } else if has_live_msg {
         (s.status.clone(), GOOD)
     } else if !exe_ok {
-        (format!("Select {TITLE} to enable launching."), AMBER)
+        if i18n::spanish() {
+            (format!("Selecciona {TITLE} para poder iniciar."), AMBER)
+        } else {
+            (format!("Select {TITLE} to enable launching."), AMBER)
+        }
     } else if matches!(s.cache, CacheHealth::Cold | CacheHealth::NeedsWork(_)) {
         let (msg, col) = cache_summary(s.cache);
-        (
-            format!("{msg} \u{00b7} Click WARM FIRST or open Settings"),
-            col,
-        )
+        if i18n::spanish() {
+            (
+                format!("{msg} \u{00b7} Pulsa {} o abre Ajustes", i18n::tr("WARM FIRST")),
+                col,
+            )
+        } else {
+            (
+                format!("{msg} \u{00b7} Click WARM FIRST or open Settings"),
+                col,
+            )
+        }
     } else if s.pagefile.health() == PagefileHealth::Low {
-        (
-            format!(
-                "Windows pagefile is {} (32 GB+ recommended) \u{00b7} Click for setup helper",
-                s.pagefile.live_gb_text()
-            ),
-            AMBER,
-        )
+        if i18n::spanish() {
+            (
+                format!(
+                    "La memoria virtual de Windows es {} (se recomiendan 32 GB+) \u{00b7} Haz clic para configurarla",
+                    s.pagefile.live_gb_text()
+                ),
+                AMBER,
+            )
+        } else {
+            (
+                format!(
+                    "Windows pagefile is {} (32 GB+ recommended) \u{00b7} Click for setup helper",
+                    s.pagefile.live_gb_text()
+                ),
+                AMBER,
+            )
+        }
     } else if s.pagefile.health() == PagefileHealth::PendingReboot {
-        (
-            format!(
-                "Pagefile set to {} \u{00b7} Restart Windows before playing so it takes effect",
-                s.pagefile.configured_text()
-            ),
-            AMBER,
-        )
+        if i18n::spanish() {
+            (
+                format!(
+                    "Memoria virtual establecida en {} \u{00b7} Reinicia Windows antes de jugar para aplicarla",
+                    s.pagefile.configured_text()
+                ),
+                AMBER,
+            )
+        } else {
+            (
+                format!(
+                    "Pagefile set to {} \u{00b7} Restart Windows before playing so it takes effect",
+                    s.pagefile.configured_text()
+                ),
+                AMBER,
+            )
+        }
     } else {
         let (cache_lbl, _) = cache_summary(s.cache);
         let overrides = extra(&s.choices.extra).len();
         if overrides > 0 {
+            if i18n::spanish() {
+                (
+                    format!(
+                        "{cache_lbl} \u{00b7} Menú F1 sincronizado \u{00b7} {overrides} {}",
+                        if overrides == 1 {
+                            "ajuste extra"
+                        } else {
+                            "ajustes extra"
+                        }
+                    ),
+                    DIM,
+                )
+            } else {
+                (
+                    format!(
+                        "{cache_lbl} \u{00b7} F1 menu synced \u{00b7} {overrides} override{}",
+                        if overrides == 1 { "" } else { "s" }
+                    ),
+                    DIM,
+                )
+            }
+        } else if i18n::spanish() {
             (
-                format!(
-                    "{cache_lbl} \u{00b7} F1 menu synced \u{00b7} {overrides} override{}",
-                    if overrides == 1 { "" } else { "s" }
-                ),
+                format!("{cache_lbl} \u{00b7} Menú F1 y telemetría F3 sincronizados"),
                 DIM,
             )
         } else {
@@ -2225,34 +2243,37 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
         );
     }
 
-    // The repository's name as the emblem (in the old logo's look: white, a
-    // heavy dark outline) + crisp centered subtitle underneath.
-    let _ = a;
-    let (draw_w, draw_h) = (760, 120);
-    let hero_top = if has_nv_banner { 98 } else { 64 };
-    let hero_bot = strip_y - 44;
-    let lx = (WIDTH - draw_w) / 2;
-    let ly = hero_top + ((hero_bot - hero_top) - draw_h) / 2;
-    c.outlined_title(
-        "JOSHUA LAUNCHER",
-        [lx, ly, draw_w, draw_h],
-        76.0,
-        0xffffffff,
-        0xff3d0009,
-        9.0,
-    );
+    // The banner artwork is the hero (in place of the old title text), framed
+    // in a rounded red hairline, with the crisp centered subtitle underneath.
+    let hero_top = if has_nv_banner { 90 } else { 54 };
+    let hero_bot = strip_y - 42;
+    let (img_w, img_h) = if has_nv_banner { (604, 340) } else { (664, 374) };
+    let img_x = (WIDTH - img_w) / 2;
+    let img_y = hero_top + ((hero_bot - hero_top) - img_h) / 2;
+    let hero = [img_x, img_y, img_w, img_h];
+    // Soft drop shadow and a subtle red halo behind the artwork.
+    c.round_argb([img_x - 6, img_y - 6, img_w + 12, img_h + 12], 16, 0x55e4002b);
+    c.round_argb([img_x - 2, img_y - 2, img_w + 4, img_h + 4], 14, 0xff16080c);
+    c.image_rounded(a.banner, hero, 12);
+    c.stroke_round_argb(hero, 12, 1.0, 0xff8a1830);
 
     let target_name = if s.choices.series_s {
         "XBOX SERIES S"
     } else {
         "XBOX SERIES X"
     };
-    let subtitle = format!(
-        "{target_name}  \u{00b7}  DIRECT3D 12 RUNTIME  \u{00b7}  F1 OVERLAY & F3 TELEMETRY"
-    );
+    let subtitle = if i18n::spanish() {
+        format!(
+            "{target_name}  \u{00b7}  ENTORNO DIRECT3D 12  \u{00b7}  MENÚ F1 Y TELEMETRÍA F3"
+        )
+    } else {
+        format!(
+            "{target_name}  \u{00b7}  DIRECT3D 12 RUNTIME  \u{00b7}  F1 OVERLAY & F3 TELEMETRY"
+        )
+    };
     c.text(
         &subtitle,
-        [80, ly + draw_h + 14, WIDTH - 160, 20],
+        [80, hero_bot + 2, WIDTH - 160, 20],
         11,
         600,
         SUBTEXT,
@@ -2271,7 +2292,7 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
     let drop_idx = WIDGETS.iter().position(|w| w.what == What::HomeProfile);
     c.text(
         "SAVE PROFILE",
-        [22, strip_y + 12, 130, 16],
+        [22, strip_y + 12, 104, 16],
         10,
         700,
         DIM,
@@ -2279,15 +2300,16 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
     );
     let prof_meta = match active_profile(&s.choices, &s.profiles) {
         Some(p) if p.files > 0 => format!(
-            "{} \u{00b7} {} files",
+            "{} \u{00b7} {} {}",
             profiles::format_size(p.bytes),
-            p.files
+            p.files,
+            i18n::tr("files")
         ),
-        _ => "Empty save".to_owned(),
+        _ => i18n::tr("Empty save").to_owned(),
     };
     c.text(
         &prof_meta,
-        [118, strip_y + 12, 128, 16],
+        [128, strip_y + 12, 114, 16],
         10,
         600,
         FAINT,
@@ -2396,16 +2418,16 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
 
         let fsr_on = s.choices.fsr != 0;
         let up_line = if s.choices.series_s && !fsr_on {
-            "Xbox Series S mode".to_owned()
+            i18n::tr("Xbox Series S mode").to_owned()
         } else if !fsr_on {
-            "Native / Game Upscaler".to_owned()
+            i18n::tr("Native / Game Upscaler").to_owned()
         } else {
             let eng = if s.choices.nvidia && s.choices.dlss {
                 "DLSS"
             } else if s.choices.fsr4 {
                 // A FidelityFX build of the user's own (FSR 4 Lite) in the game's folder.
                 let own = Path::new(&s.choices.exe).parent().and_then(super::own_fidelityfx).is_some();
-                if own { "FSR 4 (own build)" } else { "FSR 4" }
+                if own { i18n::tr("FSR 4 (own build)") } else { "FSR 4" }
             } else {
                 "FSR 3.1"
             };
@@ -2419,14 +2441,26 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
             };
             let fg = if s.choices.framegen {
                 match s.choices.dlss_fg {
-                    2..=4 if s.choices.nvidia => format!(" \u{00b7} FG {}x", s.choices.dlss_fg),
-                    _ => " \u{00b7} FSR FG 2x".into(),
+                    2..=4 if s.choices.nvidia => {
+                        if i18n::spanish() {
+                            format!(" \u{00b7} GF {}x", s.choices.dlss_fg)
+                        } else {
+                            format!(" \u{00b7} FG {}x", s.choices.dlss_fg)
+                        }
+                    }
+                    _ => {
+                        if i18n::spanish() {
+                            " \u{00b7} FSR GF 2x".into()
+                        } else {
+                            " \u{00b7} FSR FG 2x".into()
+                        }
+                    }
                 }
             } else {
                 String::new()
             };
             // (No ray-tracing mark: the launcher has no say over it on larp.)
-            format!("{eng} {tier}{fg}")
+            format!("{eng} {}{fg}", i18n::tr(tier))
         };
         c.text(
             &up_line,
@@ -2883,7 +2917,7 @@ fn draw_settings_help(c: &Canvas, s: &State, active_idx: Option<usize>) {
     let y = 310;
     c.fill_rect_argb([x, y + 3, 2, 12], 0xff00_0000 | ACCENT);
     c.text(
-        &wgt.label.to_ascii_uppercase(),
+        &i18n::tr(wgt.label).to_ascii_uppercase(),
         [x + 8, y, w - 8, 18],
         10,
         700,
@@ -2907,7 +2941,7 @@ fn draw_settings_help(c: &Canvas, s: &State, active_idx: Option<usize>) {
                 "ASPECT",
                 format!(
                     "{} ({:.2}:1)",
-                    aspect_label(ow, oh),
+                    i18n::tr(aspect_label(ow, oh)),
                     ow as f64 / oh.max(1) as f64
                 ),
                 GOOD,
@@ -2926,7 +2960,12 @@ fn draw_settings_help(c: &Canvas, s: &State, active_idx: Option<usize>) {
             let (thin, wide) = thread_counts(s.choices.threads);
             (
                 "POOL",
-                format!("{thin} thin \u{00b7} {wide} wide ({} CPU)", logical_cpus()),
+                format!(
+                    "{thin} {} \u{00b7} {wide} {} ({} CPU)",
+                    i18n::tr("thin"),
+                    i18n::tr("wide"),
+                    logical_cpus()
+                ),
                 GOOD,
             )
         }
@@ -2941,7 +2980,11 @@ fn draw_settings_help(c: &Canvas, s: &State, active_idx: Option<usize>) {
         }
         What::ToolsPagefile => (
             "ACTIVE",
-            format!("{} / 32 GB+ rec.", s.pagefile.live_gb_text()),
+            if i18n::spanish() {
+                format!("{} / 32 GB+ recomendado", s.pagefile.live_gb_text())
+            } else {
+                format!("{} / 32 GB+ rec.", s.pagefile.live_gb_text())
+            },
             if s.pagefile.needs_attention() {
                 AMBER
             } else {
@@ -3243,13 +3286,23 @@ fn draw_settings(c: &Canvas, s: &State) {
                 pf_status.1,
                 LINE | DT_RIGHT,
             );
-            let pf_detail = format!(
-                "Active {} \u{00b7} RAM {} \u{00b7} Free {} on {}",
-                s.pagefile.live_gb_text(),
-                pagefile::fmt_gb(s.pagefile.phys_mb),
-                pagefile::fmt_gb(s.pagefile.free_mb),
-                s.pagefile.drive
-            );
+            let pf_detail = if i18n::spanish() {
+                format!(
+                    "Activa {} \u{00b7} RAM {} \u{00b7} Libres {} en {}",
+                    s.pagefile.live_gb_text(),
+                    pagefile::fmt_gb(s.pagefile.phys_mb),
+                    pagefile::fmt_gb(s.pagefile.free_mb),
+                    s.pagefile.drive
+                )
+            } else {
+                format!(
+                    "Active {} \u{00b7} RAM {} \u{00b7} Free {} on {}",
+                    s.pagefile.live_gb_text(),
+                    pagefile::fmt_gb(s.pagefile.phys_mb),
+                    pagefile::fmt_gb(s.pagefile.free_mb),
+                    s.pagefile.drive
+                )
+            };
             c.text(
                 &pf_detail,
                 [pf_box[0] + 14, pf_box[1] + 33, pf_box[2] - 28, 18],
@@ -3449,8 +3502,18 @@ fn draw_settings(c: &Canvas, s: &State) {
                             .display()
                             .to_string()
                     })
-                    .unwrap_or_else(|| "larp's default folder".to_owned());
-                (format!("{default}  (default)"), SUBTEXT)
+                    .unwrap_or_else(|| i18n::tr("larp's default folder").to_owned());
+                (
+                    format!(
+                        "{default}  ({})",
+                        if i18n::spanish() {
+                            "predeterminada"
+                        } else {
+                            "default"
+                        }
+                    ),
+                    SUBTEXT,
+                )
             } else {
                 (chosen.to_owned(), INK)
             };
@@ -3698,8 +3761,9 @@ fn draw_profiles(c: &Canvas, s: &State) {
         );
 
         // Name + sharp status tags.
-        c.text(&p.name, [r[0] + 64, r[1] + 9, 320, 20], 14, 700, INK, LINE);
-        let mut bx = r[0] + 64 + (p.name.len() as i32 * 8 + 16).min(240);
+        let shown_name = i18n::tr(&p.name);
+        c.text(shown_name, [r[0] + 64, r[1] + 9, 320, 20], 14, 700, INK, LINE);
+        let mut bx = r[0] + 64 + (shown_name.chars().count() as i32 * 8 + 16).min(240);
         if is_active {
             let chip = [bx, r[1] + 10, 62, 18];
             c.slate_panel(chip, 0x2000_0000 | GOOD, 0xff00_0000 | GOOD);
@@ -3714,16 +3778,24 @@ fn draw_profiles(c: &Canvas, s: &State) {
 
         // Subtitle with gamertag + save count/size.
         let save_desc = if p.files == 0 {
-            "Empty (new game)".to_owned()
+            i18n::tr("Empty (new game)").to_owned()
         } else {
             format!(
-                "{} \u{00b7} {} file{}",
+                "{} \u{00b7} {} {}",
                 profiles::format_size(p.bytes),
                 p.files,
-                if p.files == 1 { "" } else { "s" }
+                if p.files == 1 {
+                    i18n::tr("file")
+                } else {
+                    i18n::tr("files")
+                }
             )
         };
-        let sub = format!("In-game: {} \u{00b7} {save_desc}", p.gamertag);
+        let sub = if i18n::spanish() {
+            format!("En juego: {} \u{00b7} {save_desc}", p.gamertag)
+        } else {
+            format!("In-game: {} \u{00b7} {save_desc}", p.gamertag)
+        };
         c.text(
             &sub,
             [r[0] + 64, r[1] + 31, 600, 18],
@@ -3755,12 +3827,21 @@ fn draw_profiles(c: &Canvas, s: &State) {
     }
 
     if s.profiles.len() > PROF_VISIBLE_ROWS {
-        let hint = format!(
-            "Showing {}-{} of {} profiles (scroll wheel to browse)",
-            s.profile_scroll + 1,
-            (s.profile_scroll + visible).min(s.profiles.len()),
-            s.profiles.len()
-        );
+        let hint = if i18n::spanish() {
+            format!(
+                "Mostrando {}-{} de {} perfiles (rueda del ratón para desplazar)",
+                s.profile_scroll + 1,
+                (s.profile_scroll + visible).min(s.profiles.len()),
+                s.profiles.len()
+            )
+        } else {
+            format!(
+                "Showing {}-{} of {} profiles (scroll wheel to browse)",
+                s.profile_scroll + 1,
+                (s.profile_scroll + visible).min(s.profiles.len()),
+                s.profiles.len()
+            )
+        };
         c.text(&hint, [76, 446, 1000, 18], 11, 400, DIM, LINE | DT_CENTER);
     }
 
@@ -3769,7 +3850,7 @@ fn draw_profiles(c: &Canvas, s: &State) {
     c.slate_panel(bar, SIDEBAR_BG_ARGB, HAIRLINE_ARGB);
     if let Some(p) = active_profile(&s.choices, &s.profiles) {
         c.text(
-            &format!("Selected: {}", p.name),
+            &format!("{}: {}", i18n::tr("Selected"), i18n::tr(&p.name)),
             [bar[0] + 18, bar[1] + 11, 420, 18],
             13,
             700,
@@ -4140,6 +4221,7 @@ fn refresh_cache(window: HWND) {
 }
 
 pub(super) fn say(window: HWND, text: &str) {
+    let text = i18n::tr(text);
     // SAFETY: NUL-terminated texts.
     unsafe {
         MessageBoxW(
@@ -4294,7 +4376,7 @@ fn pick_cache_folder(window: HWND) {
     }
     let c = with(|s| {
         s.choices.cache_dir = dir.clone();
-        s.status = format!("Shader cache folder: {dir}");
+        s.status = format!("{}: {dir}", i18n::tr("Shader cache folder"));
         s.choices.clone()
     });
     if let Some(c) = c {
@@ -4467,7 +4549,11 @@ fn apply_dropdown_choice(window: HWND, what: What, idx: usize) {
         s.open_dropdown = None;
         if what == What::HomeProfile {
             let active = profiles::display_name(&s.choices.save_profile);
-            s.status = format!("Active save profile: {active}");
+            s.status = format!(
+                "{}: {}",
+                i18n::tr("Active save profile"),
+                i18n::tr(&active)
+            );
             Some(s.choices.clone())
         } else {
             None
@@ -4526,7 +4612,19 @@ fn pressed(window: HWND, n: usize, back: bool) {
                 s.choices.adapter = next.name.clone();
                 s.choices.apply_vendor_defaults(next.vendor);
                 let vram_gb = (next.vram_mb + 512) / 1024;
-                s.status = if vram_gb > 0 {
+                s.status = if i18n::spanish() {
+                    if vram_gb > 0 {
+                        format!(
+                            "GPU seleccionada: {} ({vram_gb} GB) \u{2014} ajustes predeterminados del fabricante aplicados.",
+                            next.name
+                        )
+                    } else {
+                        format!(
+                            "GPU seleccionada: {} \u{2014} ajustes predeterminados del fabricante aplicados.",
+                            next.name
+                        )
+                    }
+                } else if vram_gb > 0 {
                     format!(
                         "Selected GPU: {} ({vram_gb} GB) \u{2014} vendor defaults applied.",
                         next.name
@@ -4676,15 +4774,28 @@ fn open_folder_in_explorer(window: HWND, dir: &Path, label: &str) {
             SW_SHOWNORMAL,
         ) as isize
     };
+    let opened = if i18n::spanish() {
+        format!("Carpeta abierta ({label}): {path}")
+    } else {
+        format!("Opened {label} folder: {path}")
+    };
     if rc > 32 {
-        status(window, &format!("Opened {label} folder: {path}"));
+        status(window, &opened);
         return;
     }
     match std::process::Command::new("explorer.exe").arg(path).spawn() {
-        Result::Ok(_) => status(window, &format!("Opened {label} folder: {path}")),
+        Result::Ok(_) => status(window, &opened),
         Err(e) => say(
             window,
-            &format!("Could not open {label} folder ({path}): ShellExecuteW={rc}, explorer={e}"),
+            &if i18n::spanish() {
+                format!(
+                    "No se pudo abrir la carpeta {label} ({path}): ShellExecuteW={rc}, explorer={e}"
+                )
+            } else {
+                format!(
+                    "Could not open {label} folder ({path}): ShellExecuteW={rc}, explorer={e}"
+                )
+            },
         ),
     }
 }
@@ -4693,7 +4804,14 @@ fn open_logs_folder(window: HWND) {
     let logs = match home() {
         Result::Ok(h) => h.join("logs"),
         Err(e) => {
-            say(window, &format!("Could not locate the logs folder: {e:#}"));
+            say(
+                window,
+                &if i18n::spanish() {
+                    format!("No se encontró la carpeta de registros: {e:#}")
+                } else {
+                    format!("Could not locate the logs folder: {e:#}")
+                },
+            );
             return;
         }
     };
@@ -4884,9 +5002,14 @@ fn delete_save_profile(window: HWND) {
         let name = profiles::display_name(&s.choices.save_profile);
         let detail = active_profile(&s.choices, &s.profiles).map(|p| {
             if p.files == 0 {
-                "empty".to_owned()
+                i18n::tr("empty").to_owned()
             } else {
-                format!("{}, {} files", profiles::format_size(p.bytes), p.files)
+                format!(
+                    "{}, {} {}",
+                    profiles::format_size(p.bytes),
+                    p.files,
+                    i18n::tr("files")
+                )
             }
         });
         (name, detail.unwrap_or_default())
@@ -4901,16 +5024,24 @@ fn delete_save_profile(window: HWND) {
         return;
     }
 
-    let prompt = format!(
-        "Permanently delete save profile \"{active_name}\" ({detail})?\n\n\
-         Your Default saves and all other profiles will not be affected."
-    );
+    let prompt = if i18n::spanish() {
+        format!(
+            "¿Eliminar permanentemente el perfil de guardado \"{active_name}\" ({detail})?\n\n\
+             Tus partidas de Predeterminado y los demás perfiles no se verán afectados."
+        )
+    } else {
+        format!(
+            "Permanently delete save profile \"{active_name}\" ({detail})?\n\n\
+             Your Default saves and all other profiles will not be affected."
+        )
+    };
+    let title = wide(i18n::tr("Delete Save Profile"));
     // SAFETY: standard Win32 Yes/No confirmation box over our window.
     let answer = unsafe {
         MessageBoxW(
             window,
             wide(&prompt).as_ptr(),
-            wide("Delete Save Profile").as_ptr(),
+            title.as_ptr(),
             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
         )
     };
@@ -4922,7 +5053,13 @@ fn delete_save_profile(window: HWND) {
         Result::Ok(()) => {
             let saved = with(|s| {
                 s.choices.save_profile.clear();
-                s.status = format!("Deleted save profile \"{active_name}\". Switched to Default.");
+                s.status = if i18n::spanish() {
+                    format!(
+                        "Perfil de guardado \"{active_name}\" eliminado. Se cambió a Predeterminado."
+                    )
+                } else {
+                    format!("Deleted save profile \"{active_name}\". Switched to Default.")
+                };
                 s.choices.clone()
             });
             refresh_profiles(window);
@@ -5220,8 +5357,8 @@ fn act(window: HWND, what: What) {
         }
         What::Language => {
             let c = with(|s| {
-                s.choices.chinese = !s.choices.chinese;
-                i18n::set_chinese(s.choices.chinese);
+                s.choices.spanish = !s.choices.spanish;
+                i18n::set_spanish(s.choices.spanish);
                 s.choices.clone()
             });
             if let Some(c) = c {
@@ -5282,7 +5419,7 @@ fn act(window: HWND, what: What) {
                     save_profile: cur.save_profile,
                     prompts: cur.prompts,
                     data_dir: cur.data_dir,
-                    chinese: cur.chinese,
+                    spanish: cur.spanish,
                     mouse: cur.mouse,
                     controls_mode: cur.controls_mode,
                     extra: cur.extra,
@@ -5336,8 +5473,10 @@ fn act(window: HWND, what: What) {
         What::CacheDefault => {
             let c = with(|s| {
                 s.choices.cache_dir.clear();
-                s.status =
-                    "Shader cache folder: larp's default (%LOCALAPPDATA%\\larp\\cache).".to_owned();
+                s.status = i18n::tr(
+                    "Shader cache folder: larp's default (%LOCALAPPDATA%\\larp\\cache).",
+                )
+                .to_owned();
                 s.choices.clone()
             });
             if let Some(c) = c {
@@ -5376,11 +5515,22 @@ fn act(window: HWND, what: What) {
     if !Path::new(&c.exe).is_file() {
         return say(
             window,
-            &format!("Choose the game's {TITLE} first (or put this program into its folder)."),
+            &if i18n::spanish() {
+                format!("Elige primero {TITLE} del juego (o coloca este programa en su carpeta).")
+            } else {
+                format!("Choose the game's {TITLE} first (or put this program into its folder).")
+            },
         );
     }
     if let Err(e) = keep(&c) {
-        say(window, &format!("The settings could not be saved: {e:#}"));
+        say(
+            window,
+            &if i18n::spanish() {
+                format!("No se pudieron guardar los ajustes: {e:#}")
+            } else {
+                format!("The settings could not be saved: {e:#}")
+            },
+        );
     }
     if jobs
         .iter()
@@ -5561,7 +5711,11 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
                         } else {
                             p.name.clone()
                         };
-                        s.status = format!("Active save profile: {}", p.name);
+                        s.status = format!(
+                            "{}: {}",
+                            i18n::tr("Active save profile"),
+                            i18n::tr(&p.name)
+                        );
                         return Some(s.choices.clone());
                     }
                     None
@@ -6228,7 +6382,7 @@ mod tests {
         c.output = "3000x2000".into();
         assert_eq!(
             values(What::Resolution, &c).0.last().unwrap(),
-            "3000x2000 (Custom)"
+            &format!("3000x2000 ({})", i18n::tr("Custom"))
         );
         c.cap = "20.000".into();
         assert_eq!(values(What::Cap, &c).0.last().unwrap(), "50 fps");
@@ -6319,6 +6473,7 @@ mod tests {
         }
         let a = assets();
         assert_ne!(a.background, 0, "embedded background JPEG did not decode");
+        assert_ne!(a.banner, 0, "embedded banner PNG did not decode");
 
         let dump_dir = std::env::var_os("VICTORY_LAUNCHER_SHOTS").map(std::path::PathBuf::from);
         let sample = Choices {

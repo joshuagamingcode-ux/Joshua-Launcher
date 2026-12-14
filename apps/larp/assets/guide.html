@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,7 +10,7 @@
     --ink: #eef1f6; --sub: #aeb7c6; --dim: #7c8696; --accent: #f0b23a; --good: #4bc27b; --bad: #e05b66; --info: #5ca8f0;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--stage); color: var(--sub); font: 16px/1.65 "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif; }
+  body { margin: 0; background: var(--stage); color: var(--sub); font: 16px/1.65 "Segoe UI", system-ui, sans-serif; }
   header { position: sticky; top: 0; z-index: 2; background: var(--night); border-bottom: 1px solid var(--hair); }
   .bar { max-width: 1120px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
   .brand { color: var(--ink); font-weight: 800; font-size: 20px; }
@@ -45,30 +45,37 @@
   ol.steps > li { counter-increment: s; position: relative; padding: 2px 0 14px 48px; }
   ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 9px; background: rgba(240,178,58,.15); color: var(--accent); font-weight: 800; display: grid; place-items: center; }
   [data-l] { display: none; }
-  body.en [data-l="en"], body.zh [data-l="zh"] { display: revert; }
+  body.en [data-l="en"], body.es [data-l="es"] { display: revert; }
   @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { display: none; } }
 </style>
 </head>
-<body class="en">
+<body class="es">
 <header><div class="bar">
-  <div class="brand">Joshua Launcher <small>RDNA 4 · GUIDE</small></div>
-  <div class="lang"><button id="b-en" onclick="setLang('en')">English</button><button id="b-zh" onclick="setLang('zh')">中文</button></div>
+  <div class="brand">Joshua Launcher <small>RDNA 4 · GUÍA</small></div>
+  <div class="lang"><button id="b-es" onclick="setLang('es')">Español</button><button id="b-en" onclick="setLang('en')">English</button></div>
 </div></header>
 <div class="wrap">
 <nav>
-  <a href="#need"><span data-l="en">1. What you need</span><span data-l="zh">1. 需要什么</span></a>
-  <a href="#driver"><span data-l="en">2. Driver and AMD Software</span><span data-l="zh">2. 驱动和 AMD 软件</span></a>
-  <a href="#windows"><span data-l="en">3. Windows settings</span><span data-l="zh">3. Windows 设置</span></a>
-  <a href="#install"><span data-l="en">4. Install</span><span data-l="zh">4. 安装</span></a>
-  <a href="#first"><span data-l="en">5. The first start</span><span data-l="zh">5. 第一次启动</span></a>
-  <a href="#settings"><span data-l="en">6. Recommended settings</span><span data-l="zh">6. 推荐设置</span></a>
-  <a href="#ingame"><span data-l="en">7. In the game</span><span data-l="zh">7. 游戏中</span></a>
-  <a href="#saves"><span data-l="en">8. Saves</span><span data-l="zh">8. 存档</span></a>
-  <a href="#update"><span data-l="en">9. Update and uninstall</span><span data-l="zh">9. 更新和卸载</span></a>
-  <a href="#trouble"><span data-l="en">10. Troubleshooting</span><span data-l="zh">10. 故障排除</span></a>
+  <a href="#need"><span data-l="es">1. Qué necesitas</span><span data-l="en">1. What you need</span></a>
+  <a href="#driver"><span data-l="es">2. Controlador y AMD Software</span><span data-l="en">2. Driver and AMD Software</span></a>
+  <a href="#windows"><span data-l="es">3. Ajustes de Windows</span><span data-l="en">3. Windows settings</span></a>
+  <a href="#install"><span data-l="es">4. Instalación</span><span data-l="en">4. Install</span></a>
+  <a href="#first"><span data-l="es">5. El primer inicio</span><span data-l="en">5. The first start</span></a>
+  <a href="#settings"><span data-l="es">6. Ajustes recomendados</span><span data-l="en">6. Recommended settings</span></a>
+  <a href="#ingame"><span data-l="es">7. En el juego</span><span data-l="en">7. In the game</span></a>
+  <a href="#saves"><span data-l="es">8. Partidas guardadas</span><span data-l="en">8. Saves</span></a>
+  <a href="#update"><span data-l="es">9. Actualizar y desinstalar</span><span data-l="en">9. Update and uninstall</span></a>
+  <a href="#trouble"><span data-l="es">10. Solución de problemas</span><span data-l="en">10. Troubleshooting</span></a>
 </nav>
 <main>
 
+<div data-l="es">
+<h1>Joshua Launcher: la guía completa</h1>
+<p class="lead">De un PC recién estrenado a jugar, para Radeon RX 9060 XT y otras tarjetas RDNA 4. Cada recomendación está etiquetada:
+<span class="tag measured">MEDIDO</span> medido por los autores originales en una RX 7900 XTX (Ryzen 7 9800X3D, 32 GB); esta versión está ajustada para la RX 9060 XT de 16 GB,
+<span class="tag needed">NECESARIO</span> algo que el programa necesita para funcionar, o
+<span class="tag advice">CONSEJO</span> consejo general no medido.</p>
+</div>
 <div data-l="en">
 <h1>Joshua Launcher: the full guide</h1>
 <p class="lead">From a fresh PC to playing, for Radeon RX 9060 XT and other RDNA 4 cards. Every recommendation is labelled:
@@ -76,16 +83,21 @@
 <span class="tag needed">NEEDED</span> something the program needs to run, or
 <span class="tag advice">ADVICE</span> general advice that was not measured.</p>
 </div>
-<div data-l="zh">
-<h1>Joshua Launcher 完整教程</h1>
-<p class="lead">从一台新电脑到开始游戏，适用于 Radeon RX 9060 XT 及其他 RDNA 4 显卡。每条建议都有标注：
-<span class="tag measured">实测</span> 上游在 RX 7900 XTX、Ryzen 7 9800X3D、32 GB 上测过；本版本针对 RX 9060 XT 16 GB 调校，
-<span class="tag needed">必需</span> 程序运行所必需，
-<span class="tag advice">建议</span> 一般性建议，没有实测。</p>
-</div>
 
 <!-- 1 -->
-<h2 id="need"><span data-l="en">1. What you need</span><span data-l="zh">1. 需要什么</span></h2>
+<h2 id="need"><span data-l="es">1. Qué necesitas</span><span data-l="en">1. What you need</span></h2>
+<div data-l="es">
+<table>
+<tr><th>Componente</th><th>Necesario</th><th>Recomendado</th></tr>
+<tr><td>Windows</td><td>Windows 10 2004 (compilación 19041) o posterior, 64 bits <span class="tag needed">NECESARIO</span></td><td>Windows 11</td></tr>
+<tr><td>Tarjeta gráfica</td><td>Direct3D 12 con shader model 6.6, 8 GB+ <span class="tag needed">NECESARIO</span></td><td>Radeon RX 9000 (RDNA 4), 16 GB+. Esta versión está ajustada en una RX 9060 XT de 16 GB.</td></tr>
+<tr><td>Memoria (RAM)</td><td>16 GB</td><td>32 GB. El juego está hecho para una consola con 16 GB compartidos entre juego y gráficos.</td></tr>
+<tr><td>Memoria virtual</td><td>La predeterminada de Windows</td><td>32 GB o más (sección 3). Una memoria virtual pequeña es la causa más común de cierres tras un rato.</td></tr>
+<tr><td>Procesador</td><td>8 hilos</td><td>12+ hilos. El primer inicio compila pipelines en ¾ de tus hilos.</td></tr>
+<tr><td>Disco</td><td>20 GB libres en el disco del sistema</td><td>Un SSD. Las cachés y las partidas viven en <code>%LOCALAPPDATA%</code>; en el PC de pruebas llegan a unos 7 GB.</td></tr>
+<tr><td>El juego</td><td colspan="2">Tu propia copia: una carpeta con <code>game_scarlett_master.exe</code> y sus archivos. <strong>Este programa no incluye nada del juego.</strong></td></tr>
+</table>
+</div>
 <div data-l="en">
 <table>
 <tr><th>Part</th><th>Needed</th><th>Recommended</th></tr>
@@ -98,21 +110,32 @@
 <tr><td>The game</td><td colspan="2">Your own copy: a folder with <code>game_scarlett_master.exe</code> and its files. <strong>Nothing of the game comes with this program.</strong></td></tr>
 </table>
 </div>
-<div data-l="zh">
-<table>
-<tr><th>项目</th><th>最低</th><th>推荐</th></tr>
-<tr><td>Windows</td><td>Windows 10 2004（版本 19041）或更新，64 位 <span class="tag needed">必需</span></td><td>Windows 11</td></tr>
-<tr><td>显卡</td><td>支持 Direct3D 12、着色器模型 6.6，8 GB 以上显存 <span class="tag needed">必需</span></td><td>Radeon RX 9000（RDNA 4），16 GB 以上。本版本在 RX 9060 XT 16 GB 上调校。</td></tr>
-<tr><td>内存</td><td>16 GB</td><td>32 GB。这个游戏是为游戏和显卡共用 16 GB 内存的主机做的。</td></tr>
-<tr><td>虚拟内存（页面文件）</td><td>Windows 默认</td><td>32 GB 以上（第 3 节）。虚拟内存太小是运行一段时间后崩溃最常见的原因。</td></tr>
-<tr><td>处理器</td><td>8 线程</td><td>12 线程以上。第一次启动会用 ¾ 的线程编译管线。</td></tr>
-<tr><td>磁盘</td><td>系统盘至少 20 GB 可用</td><td>固态硬盘。缓存和存档在 <code>%LOCALAPPDATA%</code>；测试电脑上大约 7 GB。</td></tr>
-<tr><td>游戏</td><td colspan="2">你自己的游戏副本：一个包含 <code>game_scarlett_master.exe</code> 及其文件的文件夹。<strong>本程序不包含任何游戏内容。</strong></td></tr>
-</table>
-</div>
 
 <!-- 2 -->
-<h2 id="driver"><span data-l="en">2. Graphics driver and AMD Software</span><span data-l="zh">2. 显卡驱动和 AMD 软件</span></h2>
+<h2 id="driver"><span data-l="es">2. Controlador de gráficos y AMD Software</span><span data-l="en">2. Graphics driver and AMD Software</span></h2>
+<div data-l="es">
+<h3>Actualiza primero el controlador <span class="tag needed">NECESARIO</span></h3>
+<ol class="steps">
+<li>Abre la <a href="https://www.amd.com/en/support/download/drivers.html">página de controladores de AMD</a> (NVIDIA: <a href="https://www.nvidia.com/en-us/drivers/">nvidia.com/drivers</a>) e instala el controlador más reciente para tu tarjeta.</li>
+<li>Reinicia Windows.</li>
+<li><strong>Hazlo antes del primer inicio, no después.</strong> Una actualización del controlador obliga a recompilar sus shaders, así que actualizar más tarde supone otra larga espera (sección 5).</li>
+</ol>
+<p>El asistente de configuración muestra la versión y la fecha de tu controlador. Avisa si tiene más de medio año.</p>
+
+<h3>AMD Software: Adrenalin Edition</h3>
+<p>Ábrelo desde la bandeja del sistema o haz clic derecho en el escritorio → <strong>AMD Software: Adrenalin Edition</strong>. En <strong>Gaming → Graphics</strong> (de forma global o para <code>JoshuaLauncher.exe</code> una vez ejecutado):</p>
+<table>
+<tr><th>Ajuste</th><th>Valor</th><th>Por qué</th></tr>
+<tr><td>Radeon Chill</td><td>Desactivado</td><td>Baja la tasa de fotogramas cuando cree que se mueve poco. Joshua Launcher tiene su propio límite de fps. <span class="tag advice">CONSEJO</span></td></tr>
+<tr><td>Radeon Boost</td><td>Desactivado</td><td>Baja la resolución mientras se mueve la cámara, a espaldas del juego. <span class="tag advice">CONSEJO</span></td></tr>
+<tr><td>Radeon Super Resolution</td><td>Desactivado</td><td>Escala toda la pantalla. Joshua Launcher ya escala con FSR. <span class="tag advice">CONSEJO</span></td></tr>
+<tr><td>Frame Rate Target Control</td><td>Desactivado</td><td>Usa mejor el límite de fps de Joshua Launcher para que la generación de fotogramas conozca el límite. <span class="tag advice">CONSEJO</span></td></tr>
+<tr><td>AMD Fluid Motion Frames</td><td>Desactivado</td><td>Genera fotogramas encima de la generación de fotogramas propia de Joshua Launcher. <span class="tag advice">CONSEJO</span></td></tr>
+<tr><td>Wait for Vertical Refresh</td><td>Predeterminado</td><td>Joshua Launcher marca el ritmo de fotogramas por sí mismo. <span class="tag advice">CONSEJO</span></td></tr>
+<tr><td>Shader Cache</td><td>Optimizado por AMD (predeterminado)</td><td>No lo restablezcas salvo que estés solucionando un problema: un restablecimiento hace que el primer inicio lo compile todo de nuevo. <span class="tag advice">CONSEJO</span></td></tr>
+</table>
+<div class="card note">Ninguno de estos ajustes se ha medido con pruebas. Se desactivan para que sea el juego, y no el controlador, quien decida la tasa de fotogramas y la resolución. Si tienes un motivo para usar alguno, pruébalo.</div>
+</div>
 <div data-l="en">
 <h3>Update the driver first <span class="tag needed">NEEDED</span></h3>
 <ol class="steps">
@@ -136,32 +159,30 @@
 </table>
 <div class="card note">None of these was benchmarked. They are switched off so that the game, not the driver, decides frame rate and resolution. If you have a reason for one of them, try it.</div>
 </div>
-<div data-l="zh">
-<h3>先更新驱动 <span class="tag needed">必需</span></h3>
-<ol class="steps">
-<li>打开 <a href="https://www.amd.com/en/support/download/drivers.html">AMD 驱动下载页</a>（NVIDIA：<a href="https://www.nvidia.com/en-us/drivers/">nvidia.com/drivers</a>），安装你显卡的最新驱动。</li>
-<li>重启 Windows。</li>
-<li><strong>请在第一次启动之前更新，不要之后再更新。</strong>驱动更新后会重新编译着色器，之后再更新就要再等一次（第 5 节）。</li>
-</ol>
-<p>安装向导会显示你驱动的版本和日期；超过半年的驱动会被标出来。</p>
-
-<h3>AMD 软件：Adrenalin 版</h3>
-<p>从托盘打开，或在桌面右键 → <strong>AMD Software: Adrenalin Edition</strong>。在 <strong>游戏 → 图形</strong> 里（全局，或 <code>JoshuaLauncher.exe</code> 运行过一次后针对它单独设置）：</p>
-<table>
-<tr><th>设置</th><th>设为</th><th>原因</th></tr>
-<tr><td>Radeon Chill</td><td>关</td><td>它会在画面变化少时降低帧率。Joshua Launcher 有自己的帧率上限。<span class="tag advice">建议</span></td></tr>
-<tr><td>Radeon Boost</td><td>关</td><td>镜头移动时它会在游戏不知情的情况下降低分辨率。<span class="tag advice">建议</span></td></tr>
-<tr><td>Radeon Super Resolution（RSR）</td><td>关</td><td>它会放大整个画面。Joshua Launcher 已经用 FSR 超分辨率。<span class="tag advice">建议</span></td></tr>
-<tr><td>帧率目标控制（FRTC）</td><td>关</td><td>请用 Joshua Launcher 的帧率上限，这样帧生成知道上限是多少。<span class="tag advice">建议</span></td></tr>
-<tr><td>AMD Fluid Motion Frames（AFMF）</td><td>关</td><td>它会在 Joshua Launcher 自己的帧生成之上再生成帧。<span class="tag advice">建议</span></td></tr>
-<tr><td>等待垂直刷新</td><td>默认</td><td>Joshua Launcher 自己控制帧节奏。<span class="tag advice">建议</span></td></tr>
-<tr><td>着色器缓存</td><td>AMD 优化（默认）</td><td>除非在排查问题，否则不要重置：重置后第一次启动要重新编译全部内容。<span class="tag advice">建议</span></td></tr>
-</table>
-<div class="card note">以上设置都没有做过帧率测试。关掉它们是为了让游戏而不是驱动来决定帧率和分辨率。如果你有理由开启某一项，可以试试。</div>
-</div>
 
 <!-- 3 -->
-<h2 id="windows"><span data-l="en">3. Windows settings</span><span data-l="zh">3. Windows 设置</span></h2>
+<h2 id="windows"><span data-l="es">3. Ajustes de Windows</span><span data-l="en">3. Windows settings</span></h2>
+<div data-l="es">
+<h3>Memoria virtual: 32 GB o más <span class="tag needed">NECESARIO en PCs de 32 GB</span></h3>
+<p>Todo lo que guardan el juego y la tarjeta gráfica cuenta para el límite de confirmación de Windows (memoria + memoria virtual). Cuando se agota, falla toda asignación y el juego se cierra, aunque quede memoria libre. Con una memoria virtual inferior a 32 GB, los jugadores sufren tirones repetidos de 1,5 s y cierres por falta de memoria.</p>
+<ol class="steps">
+<li><strong>Más fácil:</strong> en la página <em>Revisa tu PC</em> del asistente, pulsa <strong>Arreglar</strong> junto a <em>Memoria virtual</em> (o en el lanzador: Ajustes → Motor → <strong>Configurar memoria virtual</strong>). Windows pide permisos de administrador una vez.</li>
+<li><strong>A mano:</strong> pulsa <kbd>Win</kbd>+<kbd>R</kbd>, escribe <code>SystemPropertiesPerformance</code> → <strong>Opciones avanzadas</strong> → <strong>Memoria virtual: Cambiar…</strong> → desmarca <em>Administrar automáticamente</em> → elige una unidad con 40–56 GB libres → <strong>Tamaño personalizado</strong>: Inicial <code>32768</code>, Máximo <code>49152</code> → <strong>Establecer</strong> → Aceptar.</li>
+<li>Reinicia Windows.</li>
+</ol>
+
+<h3>Dos tarjetas gráficas (procesador con gráficos integrados, portátil) <span class="tag needed">NECESARIO</span></h3>
+<p>Joshua Launcher crea su dispositivo en la tarjeta gráfica que Windows le entrega primero. El interruptor <em>Tarjeta gráfica de alto rendimiento</em> del asistente se la asigna. A mano: <strong>Configuración → Sistema → Pantalla → Gráficos</strong> → añade <code>JoshuaLauncher.exe</code> → <strong>Opciones → Alto rendimiento</strong>.</p>
+
+<h3>Otros ajustes de Windows</h3>
+<table>
+<tr><th>Ajuste</th><th>Valor</th><th></th></tr>
+<tr><td>Modo de juego (Configuración → Juegos)</td><td>Activado (predeterminado)</td><td><span class="tag advice">CONSEJO</span></td></tr>
+<tr><td>Programación de GPU acelerada por hardware</td><td>Déjalo como está</td><td>No se ha medido en ningún sentido. <span class="tag advice">CONSEJO</span></td></tr>
+<tr><td>Plan de energía (Panel de control → Opciones de energía)</td><td>Equilibrado o Alto rendimiento</td><td>No uses un plan de ahorro de energía mientras juegues. <span class="tag advice">CONSEJO</span></td></tr>
+<tr><td>Superposiciones (Discord, Steam, Xbox Game Bar, herramientas de grabación)</td><td>Desactívalas si ves problemas</td><td>Se enganchan a las mismas llamadas gráficas. <span class="tag advice">CONSEJO</span></td></tr>
+</table>
+</div>
 <div data-l="en">
 <h3>Page file: 32 GB or more <span class="tag needed">NEEDED</span> on 32 GB PCs</h3>
 <p>Everything the game and the graphics card hold counts against Windows' commit limit (memory + page file). When it runs out, every allocation fails and the game crashes, even with memory free. Below a 32 GB page file, players see repeated 1.5 s stutters and out-of-memory crashes.</p>
@@ -183,35 +204,28 @@
 <tr><td>Overlays (Discord, Steam, Xbox Game Bar, recording tools)</td><td>Off if you see problems</td><td>They hook into the same graphics calls. <span class="tag advice">ADVICE</span></td></tr>
 </table>
 </div>
-<div data-l="zh">
-<h3>虚拟内存：32 GB 以上 <span class="tag needed">32 GB 内存的电脑必需</span></h3>
-<p>游戏和显卡占用的所有内存都计入 Windows 的提交上限（内存 + 虚拟内存）。上限用完后，所有内存分配都会失败，即使还有空闲内存，游戏也会崩溃。虚拟内存小于 32 GB 时，玩家会遇到反复的 1.5 秒卡顿和内存不足崩溃。</p>
-<ol class="steps">
-<li><strong>最简单：</strong>在安装向导的“检查电脑”页面，点击“虚拟内存”旁的<strong>修复</strong>（或在启动器：设置 → 引擎 → <strong>Pagefile setup</strong>）。Windows 会请求一次管理员权限。</li>
-<li><strong>手动：</strong>按 <kbd>Win</kbd>+<kbd>R</kbd>，输入 <code>SystemPropertiesPerformance</code> → <strong>高级</strong> → <strong>虚拟内存：更改…</strong> → 取消勾选“自动管理” → 选一个有 40–56 GB 可用空间的磁盘 → <strong>自定义大小</strong>：初始大小 <code>32768</code>，最大值 <code>49152</code> → <strong>设置</strong> → 确定。</li>
-<li>重启 Windows。</li>
-</ol>
-
-<h3>两块显卡（带核显的处理器、笔记本） <span class="tag needed">必需</span></h3>
-<p>Joshua Launcher 使用 Windows 交给它的第一块显卡。安装向导里的“高性能显卡”开关会为它设置好。手动：<strong>设置 → 系统 → 屏幕 → 显示卡</strong> → 添加 <code>JoshuaLauncher.exe</code> → <strong>选项 → 高性能</strong>。</p>
-
-<h3>其他 Windows 设置</h3>
-<table>
-<tr><th>设置</th><th>设为</th><th></th></tr>
-<tr><td>游戏模式（设置 → 游戏）</td><td>开（默认）</td><td><span class="tag advice">建议</span></td></tr>
-<tr><td>硬件加速 GPU 计划</td><td>保持原样</td><td>开关都没有测过。<span class="tag advice">建议</span></td></tr>
-<tr><td>电源计划（控制面板 → 电源选项）</td><td>平衡或高性能</td><td>玩游戏时不要用节能计划。<span class="tag advice">建议</span></td></tr>
-<tr><td>覆盖层（Discord、Steam、Xbox Game Bar、录屏工具）</td><td>出问题时关闭</td><td>它们会挂接同样的图形调用。<span class="tag advice">建议</span></td></tr>
-</table>
-</div>
 
 <!-- 4 -->
-<h2 id="install"><span data-l="en">4. Install</span><span data-l="zh">4. 安装</span></h2>
+<h2 id="install"><span data-l="es">4. Instalación</span><span data-l="en">4. Install</span></h2>
+<div data-l="es">
+<ol class="steps">
+<li>Descarga <code>JoshuaLauncher.exe</code> desde <a href="https://github.com/joshuagamingcode-ux/Joshua-Launcher/releases/latest">Releases</a>. Ese único archivo es todo el programa.</li>
+<li>Haz doble clic. Windows SmartScreen puede avisar porque el programa no está firmado: <strong>Más información → Ejecutar de todas formas</strong>.</li>
+<li>El <strong>asistente de configuración</strong> se abre en el primer inicio. El botón de abajo a la izquierda cambia entre español e inglés.
+  <ul>
+  <li><strong>Revisa tu PC</strong>: cada fila indica OK, INFO, REVISAR o PROBLEMA. Resuelve lo marcado como REVISAR (controlador, memoria virtual) antes del primer inicio.</li>
+  <li><strong>Tu juego</strong>: elige <code>game_scarlett_master.exe</code> de tu propia copia.</li>
+  <li><strong>Instalar</strong>: la carpeta (por defecto <code>C:\Games\Joshua Launcher</code>; no Program Files), los accesos directos del escritorio y del Menú Inicio y la tarjeta gráfica de alto rendimiento. Pulsa <strong>Instalar</strong>.</li>
+  <li><strong>Fin</strong>: <strong>Iniciar Joshua Launcher</strong> abre el lanzador.</li>
+  </ul></li>
+</ol>
+<p>El asistente copia el programa a la carpeta y escribe <code>D3D12\</code>, <code>fsr\</code>, <code>dlss\</code> y <code>shader-replace\</code> a su lado. También escribe esta guía y apunta el lanzador a tu juego. Después puedes borrar el archivo descargado. Para volver a ejecutar el asistente: <code>JoshuaLauncher.exe setup</code>.</p>
+</div>
 <div data-l="en">
 <ol class="steps">
 <li>Download <code>JoshuaLauncher.exe</code> from <a href="https://github.com/joshuagamingcode-ux/Joshua-Launcher/releases/latest">Releases</a>. That one file is the whole program.</li>
 <li>Double-click it. Windows SmartScreen may warn because the program is not signed: <strong>More info → Run anyway</strong>.</li>
-<li>The <strong>setup wizard</strong> opens on the first start. The button at the bottom left switches between English and 中文.
+<li>The <strong>setup wizard</strong> opens on the first start. The button at the bottom left switches between Spanish and English.
   <ul>
   <li><strong>Check your PC</strong>: each row says OK, INFO, CHECK or PROBLEM. Fix what says CHECK (driver, page file) before the first start.</li>
   <li><strong>Your game</strong>: choose <code>game_scarlett_master.exe</code> of your own copy.</li>
@@ -221,23 +235,18 @@
 </ol>
 <p>The wizard copies the program into the folder and writes <code>D3D12\</code>, <code>fsr\</code>, <code>dlss\</code> and <code>shader-replace\</code> beside it. It also writes this guide there, and points the launcher at your game. You can delete the downloaded file afterwards. To run the wizard again: <code>JoshuaLauncher.exe setup</code>.</p>
 </div>
-<div data-l="zh">
-<ol class="steps">
-<li>从 <a href="https://github.com/joshuagamingcode-ux/Joshua-Launcher/releases/latest">Releases</a> 下载 <code>JoshuaLauncher.exe</code>。这一个文件就是完整的程序。</li>
-<li>双击运行。Windows SmartScreen 可能因为程序没有签名而警告：点 <strong>更多信息 → 仍要运行</strong>。</li>
-<li>第一次启动会打开<strong>安装向导</strong>。左下角的按钮可以在中文和 English 之间切换。
-  <ul>
-  <li><strong>检查电脑</strong>：每一行显示 正常、提示、建议 或 问题。首次启动前请处理标为“建议”的项目（驱动、虚拟内存）。</li>
-  <li><strong>选择游戏</strong>：选择你自己副本里的 <code>game_scarlett_master.exe</code>。</li>
-  <li><strong>安装</strong>：安装文件夹（默认 <code>C:\Games\Joshua Launcher</code>，不要用 Program Files）、桌面和开始菜单快捷方式、高性能显卡。点<strong>安装</strong>。</li>
-  <li><strong>完成</strong>：<strong>启动 Joshua Launcher</strong> 会打开启动器。</li>
-  </ul></li>
-</ol>
-<p>向导会把程序复制到该文件夹，在旁边写出 <code>D3D12\</code>、<code>fsr\</code>、<code>dlss\</code> 和 <code>shader-replace\</code>，写出本教程，并让启动器指向你的游戏。之后可以删除下载的那个文件。要再次运行向导：<code>JoshuaLauncher.exe setup</code>。</p>
-</div>
 
 <!-- 5 -->
-<h2 id="first"><span data-l="en">5. The first start</span><span data-l="zh">5. 第一次启动</span></h2>
+<h2 id="first"><span data-l="es">5. El primer inicio</span><span data-l="en">5. The first start</span></h2>
+<div data-l="es">
+<ol class="steps">
+<li>En el lanzador, pulsa <strong>Jugar</strong>.</li>
+<li>El primer inicio traduce los shaders del juego y compila sus pipelines: <strong>de 20 a 30 minutos</strong> en un PC nuevo. La pantalla puede parecer inactiva; el Administrador de tareas muestra el procesador ocupado. <strong>Déjalo terminar.</strong> <span class="tag measured">MEDIDO</span></li>
+<li>Los inicios posteriores llegan al menú en uno o dos minutos.</li>
+<li>Durante la primera hora, un lugar al que entres por primera vez puede dar un tirón mientras se crean sus pipelines. Se recuerdan, así que ese mismo lugar no vuelve a dar tirones.</li>
+<li>Tras una <strong>actualización del controlador</strong> o una <strong>nueva versión</strong>, pulsa <strong>Compilar pipelines</strong> (Ajustes → Juego) una vez antes de jugar.</li>
+</ol>
+</div>
 <div data-l="en">
 <ol class="steps">
 <li>In the launcher, press <strong>Play</strong>.</li>
@@ -247,18 +256,29 @@
 <li>After a <strong>driver update</strong> or a <strong>new release</strong>, press <strong>Build pipelines</strong> (Settings → Game) once before playing.</li>
 </ol>
 </div>
-<div data-l="zh">
-<ol class="steps">
-<li>在启动器里点<strong>开始游戏</strong>。</li>
-<li>第一次启动会翻译游戏的着色器并编译管线：新电脑上需要 <strong>20 到 30 分钟</strong>。画面看起来可能没动，但任务管理器里处理器很忙。<strong>请让它运行完。</strong><span class="tag measured">实测</span></li>
-<li>之后每次启动一两分钟就能到主菜单。</li>
-<li>第一个小时里，第一次进入的地方可能会卡一下，因为在编译那里的管线。之后会记住，同一个地方不会再卡。</li>
-<li><strong>更新驱动</strong>或<strong>新版本</strong>之后，先点一次<strong>Build pipelines</strong>（设置 → 游戏）再玩。</li>
-</ol>
-</div>
 
 <!-- 6 -->
-<h2 id="settings"><span data-l="en">6. Recommended settings</span><span data-l="zh">6. 推荐设置</span></h2>
+<h2 id="settings"><span data-l="es">6. Ajustes recomendados</span><span data-l="en">6. Recommended settings</span></h2>
+<div data-l="es">
+<table>
+<tr><th>Ajuste del lanzador</th><th>Recomendado para RX 9060 XT</th></tr>
+<tr><td>Consola</td><td>Series X</td></tr>
+<tr><td>Resolución de salida</td><td>La de tu monitor (4K, 1440p, 3440×1440, 1080p)</td></tr>
+<tr><td>Límite de fps</td><td><strong>60</strong>. No 240 con generación de fotogramas: da tirones y puede hacer que el audio cruja.</td></tr>
+<tr><td>Escalado</td><td>Calidad o Equilibrado (Rendimiento para más velocidad)</td></tr>
+<tr><td>Motor de escalado</td><td><strong>FSR 4</strong> (predeterminado en RX 9000: sus unidades FP8 lo ejecutan casi sin coste) o FSR 3.1 (más ligero en tarjetas antiguas)</td></tr>
+<tr><td>Generación de fotogramas</td><td>Desactivada para la menor latencia de entrada; FSR 2x para una imagen más fluida si ya tienes ~40 fps</td></tr>
+<tr><td>Carpeta de caché de shaders</td><td>La predeterminada. En <strong>Ajustes → Juego y caché → Elegir carpeta</strong> puede estar en otro disco; allí van los shaders traducidos y los pipelines compilados, y Borrar cachés vacía esa carpeta.</td></tr>
+</table>
+<p><span class="tag measured">MEDIDO</span> Los autores originales probaron en una RX 7900 XTX (RDNA 3, sin FP8), FSR Equilibrado, generación de fotogramas desactivada, la misma ruta, 2 ejecuciones cada uno. En las unidades FP8 de la RX 9060 XT, FSR 4 cuesta mucho menos, por eso es el predeterminado:</p>
+<table>
+<tr><th>Motor de escalado</th><th>fps medios</th><th>1 % bajo</th><th>frente a FSR 3.1</th></tr>
+<tr><td><strong>FSR 3.1</strong> (predeterminado)</td><td><strong>44.8</strong></td><td><strong>34.2</strong></td><td>—</td></tr>
+<tr><td>FSR 4 Lite (beta de terceros, no incluido)</td><td>43.6</td><td>33.7</td><td>−2.6%</td></tr>
+<tr><td>FSR 4 (4.1.2 de AMD)</td><td>39.9</td><td>26.2</td><td>−11%</td></tr>
+</table>
+<p>El nivel de escalado importa menos de lo que cabría esperar: en el PC de pruebas, alrededor de ¾ del tiempo por fotograma de la tarjeta gráfica no depende de la resolución. <span class="tag measured">MEDIDO</span></p>
+</div>
 <div data-l="en">
 <table>
 <tr><th>Launcher setting</th><th>Recommended for RX 9060 XT</th></tr>
@@ -279,29 +299,19 @@
 </table>
 <p>The upscaler tier matters less than you'd expect: on the test PC about ¾ of the graphics card's time per frame doesn't depend on resolution. <span class="tag measured">MEASURED</span></p>
 </div>
-<div data-l="zh">
-<table>
-<tr><th>启动器设置</th><th>RX 9060 XT 推荐</th></tr>
-<tr><td>主机</td><td>Series X</td></tr>
-<tr><td>输出分辨率</td><td>你显示器的分辨率（4K、1440p、3440×1440、1080p）</td></tr>
-<tr><td>帧率上限</td><td><strong>60</strong>。开帧生成时不要用 240：会抖动，还可能导致声音爆音。</td></tr>
-<tr><td>超分辨率</td><td>质量或平衡（想要更快选性能）</td></tr>
-<tr><td>超分引擎</td><td><strong>FSR 4</strong>（RX 9000 默认：FP8 单元跑它几乎不花帧）或 FSR 3.1（老卡更轻）</td></tr>
-<tr><td>帧生成</td><td>想要最低操作延迟就关；已有约 40 帧、想要更顺就开 FSR 2 倍</td></tr>
-<tr><td>着色器缓存文件夹</td><td>默认即可。在<strong>设置 → 游戏与缓存 → 选择文件夹</strong>可以放到其他硬盘；翻译后的着色器和编译好的管线会写到那里，清除缓存也会清空那个文件夹。</td></tr>
-</table>
-<p><span class="tag measured">实测</span> 上游在 RX 7900 XTX（RDNA 3，无 FP8）上，FSR 平衡档，关帧生成，同一路线，各跑 2 次。在 RX 9060 XT 的 FP8 单元上 FSR 4 花得更少，所以它是默认：</p>
-<table>
-<tr><th>超分引擎</th><th>平均帧率</th><th>1% 低帧</th><th>对比 FSR 3.1</th></tr>
-<tr><td><strong>FSR 3.1</strong>（默认）</td><td><strong>44.8</strong></td><td><strong>34.2</strong></td><td>—</td></tr>
-<tr><td>FSR 4 Lite（第三方测试版，不附带）</td><td>43.6</td><td>33.7</td><td>−2.6%</td></tr>
-<tr><td>FSR 4（AMD 官方 4.1.2）</td><td>39.9</td><td>26.2</td><td>−11%</td></tr>
-</table>
-<p>超分档位的影响比想象的小：测试电脑上，显卡每帧大约 ¾ 的时间和分辨率无关。<span class="tag measured">实测</span></p>
-</div>
 
 <!-- 7 -->
-<h2 id="ingame"><span data-l="en">7. In the game</span><span data-l="zh">7. 游戏中</span></h2>
+<h2 id="ingame"><span data-l="es">7. En el juego</span><span data-l="en">7. In the game</span></h2>
+<div data-l="es">
+<table>
+<tr><th>Tecla</th><th>Abre</th></tr>
+<tr><td><kbd>F1</kbd></td><td>Menú de Joshua Launcher: Ajustes (límite de fps, escalado, generación de fotogramas, imagen) y Trucos</td></tr>
+<tr><td><kbd>F10</kbd></td><td>Menú de ajustes de larp (también la página de controles)</td></tr>
+<tr><td><kbd>F3</kbd></td><td>Panel de rendimiento: fps, mínimos, memoria de gráficos</td></tr>
+<tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Sensibilidad del ratón abajo / arriba</td></tr>
+</table>
+<p>El límite de fps, el escalado y la generación de fotogramas elegidos en el lanzador son el punto de partida de cada inicio; puedes cambiarlos en el juego con F1 o F10.</p>
+</div>
 <div data-l="en">
 <table>
 <tr><th>Key</th><th>Opens</th></tr>
@@ -312,19 +322,17 @@
 </table>
 <p>The frame cap, upscaler and frame generation chosen in the launcher are where each start begins; you can change them in game with F1 or F10.</p>
 </div>
-<div data-l="zh">
-<table>
-<tr><th>按键</th><th>打开</th></tr>
-<tr><td><kbd>F1</kbd></td><td>Joshua Launcher 菜单：设置（帧率上限、超分、帧生成、画面）和作弊</td></tr>
-<tr><td><kbd>F10</kbd></td><td>larp 设置菜单（也有按键设置页）</td></tr>
-<tr><td><kbd>F3</kbd></td><td>性能面板：帧率、低帧、显存</td></tr>
-<tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>鼠标灵敏度降低 / 提高</td></tr>
-</table>
-<p>启动器里选的帧率上限、超分和帧生成是每次启动的起点；游戏中可以用 F1 或 F10 修改。</p>
-</div>
 
 <!-- 8 -->
-<h2 id="saves"><span data-l="en">8. Saves</span><span data-l="zh">8. 存档</span></h2>
+<h2 id="saves"><span data-l="es">8. Partidas guardadas</span><span data-l="en">8. Saves</span></h2>
+<div data-l="es">
+<ul>
+<li>Las partidas viven en <code>%LOCALAPPDATA%\JoshuaLauncher\data</code>, o en la carpeta que elijas en <strong>Perfiles → Carpeta de guardado</strong>.</li>
+<li>Los <strong>perfiles de guardado</strong> (pestaña Perfiles) mantienen conjuntos de partidas separados.</li>
+<li><strong>Partidas de una Xbox:</strong> cópialas de la consola como un zip e impórtalo en el lanzador. La importación se comprueba y prepara primero, así que un zip defectuoso no cambia nada.</li>
+<li>Haz copia de seguridad de la carpeta de guardado antes de cambios importantes.</li>
+</ul>
+</div>
 <div data-l="en">
 <ul>
 <li>Saves live in <code>%LOCALAPPDATA%\JoshuaLauncher\data</code>, or the folder you chose under <strong>Profiles → Saves folder</strong>.</li>
@@ -333,17 +341,20 @@
 <li>Back up the saves folder before big changes.</li>
 </ul>
 </div>
-<div data-l="zh">
-<ul>
-<li>存档在 <code>%LOCALAPPDATA%\JoshuaLauncher\data</code>，或你在 <strong>档案 → 存档文件夹</strong> 里选的文件夹。</li>
-<li><strong>存档档案</strong>（档案页）可以分开保存多套存档。</li>
-<li><strong>Xbox 存档：</strong>从主机上把存档复制成 zip，在启动器里导入。导入前会先检查和暂存，坏的 zip 不会改动任何东西。</li>
-<li>做大改动前请备份存档文件夹。</li>
-</ul>
-</div>
 
 <!-- 9 -->
-<h2 id="update"><span data-l="en">9. Update and uninstall</span><span data-l="zh">9. 更新和卸载</span></h2>
+<h2 id="update"><span data-l="es">9. Actualizar y desinstalar</span><span data-l="en">9. Update and uninstall</span></h2>
+<div data-l="es">
+<h3>Actualizar</h3>
+<p>Sustituye <code>JoshuaLauncher.exe</code> de la carpeta de instalación por el nuevo. Las partidas, los ajustes y las cachés se conservan. Después pulsa <strong>Compilar pipelines</strong> una vez (sección 5).</p>
+<h3>Desinstalar</h3>
+<ol class="steps">
+<li>Borra la carpeta de instalación (por defecto <code>C:\Games\Joshua Launcher</code>) y los dos accesos directos.</li>
+<li>Cachés: borra <code>%LOCALAPPDATA%\larp</code>.</li>
+<li>Ajustes y <strong>partidas</strong>: <code>%LOCALAPPDATA%\JoshuaLauncher</code>. Haz antes copia de seguridad de <code>data\</code> si quieres conservar tus partidas.</li>
+<li>Opcional: en Configuración → Sistema → Pantalla → Gráficos, quita <code>JoshuaLauncher.exe</code>. (El interruptor de alto rendimiento del asistente lo escribió como un valor en <code>HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences</code>; esa página lo elimina. Si se deja, no hace nada.)</li>
+</ol>
+</div>
 <div data-l="en">
 <h3>Update</h3>
 <p>Replace <code>JoshuaLauncher.exe</code> in the install folder with the new one. Saves, settings and caches stay. Then press <strong>Build pipelines</strong> once (section 5).</p>
@@ -355,20 +366,23 @@
 <li>Optional: in Settings → System → Display → Graphics, remove <code>JoshuaLauncher.exe</code>. (The wizard's high-performance switch wrote it as a value under <code>HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences</code>; that page removes it. Left there, it does nothing.)</li>
 </ol>
 </div>
-<div data-l="zh">
-<h3>更新</h3>
-<p>用新的 <code>JoshuaLauncher.exe</code> 替换安装文件夹里的旧文件。存档、设置和缓存都会保留。然后点一次 <strong>Build pipelines</strong>（第 5 节）。</p>
-<h3>卸载</h3>
-<ol class="steps">
-<li>删除安装文件夹（默认 <code>C:\Games\Joshua Launcher</code>）和两个快捷方式。</li>
-<li>缓存：删除 <code>%LOCALAPPDATA%\larp</code>。</li>
-<li>设置和<strong>存档</strong>：<code>%LOCALAPPDATA%\JoshuaLauncher</code>。想保留存档请先备份 <code>data\</code>。</li>
-<li>可选：在 设置 → 系统 → 屏幕 → 显示卡 里移除 <code>JoshuaLauncher.exe</code>。（向导的“高性能显卡”开关把它写在 <code>HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences</code> 下；在那个页面移除即可。留着也没有影响。）</li>
-</ol>
-</div>
 
 <!-- 10 -->
-<h2 id="trouble"><span data-l="en">10. Troubleshooting</span><span data-l="zh">10. 故障排除</span></h2>
+<h2 id="trouble"><span data-l="es">10. Solución de problemas</span><span data-l="en">10. Troubleshooting</span></h2>
+<div data-l="es">
+<table>
+<tr><th>Problema</th><th>Qué hacer</th></tr>
+<tr><td>Cierres o salidas inesperadas tras unos minutos</td><td>Memoria virtual de 32 GB+ (sección 3). Baja la resolución de salida o el nivel de escalado.</td></tr>
+<tr><td>El primer inicio parece atascado</td><td>Está compilando. Mira el Administrador de tareas: si el procesador está ocupado, espera (hasta 30 minutos).</td></tr>
+<tr><td>Tirones tras actualizar el controlador o una nueva versión</td><td>Ajustes → Juego → <strong>Compilar pipelines</strong>.</td></tr>
+<tr><td>Tirones y audio entrecortado</td><td>Pon el límite de fps en 30 o 60, no en 240, sobre todo con generación de fotogramas.</td></tr>
+<tr><td>Pulsar F10 mueve al jugador</td><td>Corregido en la v3.5: el modo de vuelo ahora solo está en la pestaña Trucos de F1.</td></tr>
+<tr><td>Falta el menú de pausa o el mapa por debajo de 4K</td><td>Se notificó una vez y no se reprodujo. Envía tu registro (abajo) con tu resolución.</td></tr>
+<tr><td>Error «D3D12» al iniciar</td><td>Deja que el lanzador instale el entorno D3D12 cuando lo ofrezca, o actualiza Windows (sección 1).</td></tr>
+<tr><td>Se usa la tarjeta gráfica equivocada</td><td>Sección 3, dos tarjetas gráficas.</td></tr>
+</table>
+<div class="card warn"><strong>Informar de un problema:</strong> ejecuta <code>JoshuaLauncher.exe zip-logs</code> en la carpeta de instalación y envía el zip (tu nombre de usuario se elimina) en un <a href="https://github.com/joshuagamingcode-ux/Joshua-Launcher/issues">issue de GitHub</a>, con tu tarjeta gráfica y la versión del controlador.</div>
+</div>
 <div data-l="en">
 <table>
 <tr><th>Problem</th><th>What to do</th></tr>
@@ -383,34 +397,20 @@
 </table>
 <div class="card warn"><strong>Reporting a problem:</strong> run <code>JoshuaLauncher.exe zip-logs</code> in the install folder and send the zip (your user name is removed) in a <a href="https://github.com/joshuagamingcode-ux/Joshua-Launcher/issues">GitHub issue</a>, with your graphics card and driver version.</div>
 </div>
-<div data-l="zh">
-<table>
-<tr><th>问题</th><th>怎么办</th></tr>
-<tr><td>运行几分钟后崩溃或闪退</td><td>把虚拟内存设到 32 GB 以上（第 3 节）。降低输出分辨率或超分档位。</td></tr>
-<tr><td>第一次启动像卡住了</td><td>它在编译。看任务管理器：处理器在忙就继续等（最多 30 分钟）。</td></tr>
-<tr><td>驱动更新或新版本后卡顿</td><td>设置 → 游戏 → <strong>Build pipelines</strong>。</td></tr>
-<tr><td>画面卡顿、声音爆音</td><td>帧率上限设为 30 或 60，不要 240，开帧生成时尤其如此。</td></tr>
-<tr><td>按 F10 角色会动</td><td>v3.5 已修复：飞行模式现在只在 F1 作弊页里。</td></tr>
-<tr><td>4K 以下暂停菜单或地图不显示</td><td>有人报告过一次，未能复现。请把日志（见下）和你的分辨率发给我们。</td></tr>
-<tr><td>启动时出现“D3D12”错误</td><td>启动器提示时让它安装 D3D12 运行库，或更新 Windows（第 1 节）。</td></tr>
-<tr><td>用错了显卡</td><td>见第 3 节“两块显卡”。</td></tr>
-</table>
-<div class="card warn"><strong>报告问题：</strong>在安装文件夹里运行 <code>JoshuaLauncher.exe zip-logs</code>，把生成的 zip（会去掉你的用户名）连同显卡型号和驱动版本发到 <a href="https://github.com/joshuagamingcode-ux/Joshua-Launcher/issues">GitHub issue</a>。</div>
-</div>
 
 </main>
 </div>
 <script>
   function setLang(l) {
     document.body.className = l;
-    document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+    document.documentElement.lang = l === 'en' ? 'en' : 'es';
+    document.getElementById('b-es').className = l === 'es' ? 'on' : '';
     document.getElementById('b-en').className = l === 'en' ? 'on' : '';
-    document.getElementById('b-zh').className = l === 'zh' ? 'on' : '';
-    try { localStorage.setItem('rv-guide-lang', l); } catch (e) {}
+    try { localStorage.setItem('jl-guide-lang', l); } catch (e) {}
   }
   var saved = null;
-  try { saved = localStorage.getItem('rv-guide-lang'); } catch (e) {}
-  setLang(saved || ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en'));
+  try { saved = localStorage.getItem('jl-guide-lang'); } catch (e) {}
+  setLang(saved || ((navigator.language || '').toLowerCase().indexOf('en') === 0 ? 'en' : 'es'));
 </script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 //! The setup wizard: shown at the very first start of the program (no
 //! `launcher.txt` yet) and by `JoshuaLauncher.exe setup`. In English and
-//! Simplified Chinese, it walks through
+//! Spanish and English, it walks through
 //!
 //! 1. what it does,
 //! 2. a check of the PC (Windows, the graphics card and its driver, memory,
@@ -42,8 +42,8 @@ pub(super) enum Outcome {
 }
 
 /// The text in the chosen language.
-fn t<'a>(en: &'a str, zh: &'a str) -> &'a str {
-    if i18n::chinese() { zh } else { en }
+fn t<'a>(en: &'a str, es: &'a str) -> &'a str {
+    if i18n::spanish() { es } else { en }
 }
 
 // ---------------------------------------------------------------------------
@@ -205,7 +205,7 @@ pub(super) fn is_rx7000(name: &str) -> bool {
 
 fn checks() -> Vec<Check> {
     let mut out = Vec::new();
-    let zh = i18n::chinese();
+    let es = i18n::spanish();
 
     // Windows
     let build = windows_build().unwrap_or(0);
@@ -216,8 +216,8 @@ fn checks() -> Vec<Check> {
         Check {
             level: Level::Bad,
             what: "Windows".into(),
-            detail: if zh {
-                format!("{name}（{build}）：需要 Windows 10 2004（19041）或更新版本，D3D12 运行库需要它")
+            detail: if es {
+                format!("{name} ({build}): se necesita Windows 10 2004 (19041) o posterior para el entorno D3D12")
             } else {
                 format!("{name} ({build}): Windows 10 2004 (19041) or newer is needed for the D3D12 runtime")
             },
@@ -232,19 +232,19 @@ fn checks() -> Vec<Check> {
         Some(g) => {
             let gb = g.vram_mb / 1024;
             let (level, detail) = if is_rx7000(&g.name) {
-                (Level::Good, if zh { format!("{}，{gb} GB：本版本就是在 RX 7000 上调校的", g.name) } else { format!("{}, {gb} GB: this build is tuned on RX 7000", g.name) })
+                (Level::Good, if es { format!("{}, {gb} GB: esta versión está ajustada para RX 7000", g.name) } else { format!("{}, {gb} GB: this build is tuned on RX 7000", g.name) })
             } else if g.vendor_id == crate::support::adapters::VENDOR_INTEL || gb < 8 {
-                (Level::Warn, if zh { format!("{}，{gb} GB：显存不足 8 GB 或是集成显卡，画面可能卡顿或崩溃", g.name) } else { format!("{}, {gb} GB: under 8 GB of graphics memory or an integrated GPU; expect stutter or crashes", g.name) })
+                (Level::Warn, if es { format!("{}, {gb} GB: menos de 8 GB de VRAM o gráficos integrados; puede haber tirones o cierres", g.name) } else { format!("{}, {gb} GB: under 8 GB of graphics memory or an integrated GPU; expect stutter or crashes", g.name) })
             } else {
-                (Level::Note, if zh { format!("{}，{gb} GB：可以运行，与 larp 相同；本版本在 RX 7000 上调校", g.name) } else { format!("{}, {gb} GB: works as with larp; this build is tuned on RX 7000", g.name) })
+                (Level::Note, if es { format!("{}, {gb} GB: funciona igual que con larp; esta versión está ajustada para RX 7000", g.name) } else { format!("{}, {gb} GB: works as with larp; this build is tuned on RX 7000", g.name) })
             };
-            out.push(Check { level, what: t("Graphics card", "显卡").into(), detail, fix: Fix::None });
+            out.push(Check { level, what: t("Graphics card", "Tarjeta gráfica").into(), detail, fix: Fix::None });
             if gpus.len() > 1 {
                 out.push(Check {
                     level: Level::Note,
-                    what: t("Several GPUs", "多块显卡").into(),
-                    detail: if zh {
-                        format!("将为本程序设置 Windows 的“高性能”显卡（{}），在安装这一步完成", g.name)
+                    what: t("Several GPUs", "Varias GPU").into(),
+                    detail: if es {
+                        format!("La instalación asigna a este programa la GPU de alto rendimiento de Windows ({})", g.name)
                     } else {
                         format!("Setup sets Windows' high-performance GPU ({}) for this program at the install step", g.name)
                     },
@@ -264,9 +264,9 @@ fn checks() -> Vec<Check> {
                     let old = age.is_some_and(|a| a >= DRIVER_OLD_DAYS);
                     out.push(Check {
                         level: if old { Level::Warn } else { Level::Good },
-                        what: t("Graphics driver", "显卡驱动").into(),
-                        detail: match (old, zh) {
-                            (true, true) => format!("{shown}（{date}）：已超过半年，建议首次启动前更新（更新后驱动会重新编译着色器）"),
+                        what: t("Graphics driver", "Controlador de gráficos").into(),
+                        detail: match (old, es) {
+                            (true, true) => format!("{shown} ({date}): tiene más de medio año; actualízalo antes del primer inicio (una actualización obliga al controlador a recompilar los shaders)"),
                             (true, false) => format!("{shown} ({date}): over half a year old; update it before the first start (an update makes the driver compile shaders again)"),
                             (false, true) => format!("{shown}（{date}）"),
                             (false, false) => format!("{shown} ({date})"),
@@ -276,18 +276,18 @@ fn checks() -> Vec<Check> {
                 }
                 None => out.push(Check {
                     level: Level::Warn,
-                    what: t("Graphics driver", "显卡驱动").into(),
-                    detail: t("Not found: install the card maker's driver", "未找到：请安装显卡厂商的驱动").into(),
+                    what: t("Graphics driver", "Controlador de gráficos").into(),
+                    detail: t("Not found: install the card maker's driver", "No se encontró: instala el controlador del fabricante de la tarjeta").into(),
                     fix: Fix::DriverPage(page),
                 }),
             }
             if g.vendor_id == crate::support::adapters::VENDOR_AMD && Path::new(AMD_SOFTWARE).is_file() {
                 out.push(Check {
                     level: Level::Note,
-                    what: t("AMD Software", "AMD 软件").into(),
+                    what: t("AMD Software", "AMD Software").into(),
                     detail: t(
                         "Keep Radeon Chill, Boost and frame-rate limits off for the game: they change frame rate and resolution behind the game's back (see the guide)",
-                        "游戏时请关闭 Radeon Chill、Boost 和帧率限制：它们会在游戏不知情时改变帧率和分辨率（见教程）",
+                        "Con el juego, desactiva Radeon Chill, Boost y el límite de fps: cambian la tasa de fotogramas y la resolución a espaldas del juego (ver la guía)",
                     )
                     .into(),
                     fix: Fix::AmdSoftware,
@@ -296,8 +296,8 @@ fn checks() -> Vec<Check> {
         }
         None => out.push(Check {
             level: Level::Bad,
-            what: t("Graphics card", "显卡").into(),
-            detail: t("No Direct3D 12 graphics card found", "没有找到支持 Direct3D 12 的显卡").into(),
+            what: t("Graphics card", "Tarjeta gráfica").into(),
+            detail: t("No Direct3D 12 graphics card found", "No se encontró ninguna tarjeta gráfica compatible con Direct3D 12").into(),
             fix: Fix::DriverPage(AMD_DRIVERS),
         }),
     }
@@ -307,11 +307,11 @@ fn checks() -> Vec<Check> {
     let ram_gb = (ram as f64 / 1024.0).round() as u64;
     out.push(Check {
         level: if ram >= 30_000 { Level::Good } else if ram >= 15_000 { Level::Warn } else { Level::Bad },
-        what: t("Memory", "内存").into(),
+        what: t("Memory", "Memoria").into(),
         detail: if ram >= 30_000 {
             format!("{ram_gb} GB")
-        } else if zh {
-            format!("{ram_gb} GB：建议 32 GB，游戏按主机的 16 GB 共享内存来用内存")
+        } else if es {
+            format!("{ram_gb} GB: se recomiendan 32 GB; el juego usa la memoria como una consola con 16 GB compartidos")
         } else {
             format!("{ram_gb} GB: 32 GB recommended; the game uses memory as a console with 16 GB shared")
         },
@@ -321,21 +321,21 @@ fn checks() -> Vec<Check> {
     out.push(match page.health() {
         super::pagefile::PagefileHealth::Ok => Check {
             level: Level::Good,
-            what: t("Page file", "虚拟内存（页面文件）").into(),
+            what: t("Page file", "Memoria virtual").into(),
             detail: page.live_gb_text(),
             fix: Fix::None,
         },
         super::pagefile::PagefileHealth::PendingReboot => Check {
             level: Level::Warn,
-            what: t("Page file", "虚拟内存（页面文件）").into(),
-            detail: if zh { format!("已设为 {}：重启 Windows 后生效", page.configured_text()) } else { format!("Set to {}: restart Windows for it to apply", page.configured_text()) },
+            what: t("Page file", "Memoria virtual").into(),
+            detail: if es { format!("Establecida en {}: reinicia Windows para aplicarla", page.configured_text()) } else { format!("Set to {}: restart Windows for it to apply", page.configured_text()) },
             fix: Fix::None,
         },
         super::pagefile::PagefileHealth::Low => Check {
             level: Level::Warn,
-            what: t("Page file", "虚拟内存（页面文件）").into(),
-            detail: if zh {
-                format!("{}：建议 32 GB 以上。太小是运行一段时间后崩溃最常见的原因", page.live_gb_text())
+            what: t("Page file", "Memoria virtual").into(),
+            detail: if es {
+                format!("{}: se recomiendan 32 GB o más. Una memoria virtual pequeña es la causa más común de cierres tras un rato", page.live_gb_text())
             } else {
                 format!("{}: 32 GB or more recommended. Too small is the most common cause of crashes after a while", page.live_gb_text())
             },
@@ -347,11 +347,11 @@ fn checks() -> Vec<Check> {
     let threads = std::thread::available_parallelism().map_or(0, |n| n.get());
     out.push(Check {
         level: if threads >= 12 { Level::Good } else if threads >= 8 { Level::Note } else { Level::Warn },
-        what: t("Processor", "处理器").into(),
+        what: t("Processor", "Procesador").into(),
         detail: if threads >= 12 {
-            format!("{threads} {}", t("threads", "线程"))
-        } else if zh {
-            format!("{threads} 线程：首次启动编译着色器和管线会更久")
+            format!("{threads} {}", t("threads", "hilos"))
+        } else if es {
+            format!("{threads} hilos: la primera compilación de shaders y pipelines tarda más")
         } else {
             format!("{threads} threads: the first start's shader and pipeline compile takes longer")
         },
@@ -364,11 +364,11 @@ fn checks() -> Vec<Check> {
         let gb = free_gb(Path::new(&local)).unwrap_or(0);
         out.push(Check {
             level: if gb >= 20 { Level::Good } else { Level::Warn },
-            what: t("Disk space", "磁盘空间").into(),
+            what: t("Disk space", "Espacio en disco").into(),
             detail: if gb >= 20 {
-                if zh { format!("系统盘可用 {gb} GB") } else { format!("{gb} GB free where caches and saves go") }
-            } else if zh {
-                format!("系统盘可用 {gb} GB：缓存和存档放在这里，建议至少 20 GB")
+                if es { format!("{gb} GB libres donde van las cachés y las partidas") } else { format!("{gb} GB free where caches and saves go") }
+            } else if es {
+                format!("{gb} GB libres donde van las cachés y las partidas (%LOCALAPPDATA%): se recomiendan 20 GB o más")
             } else {
                 format!("{gb} GB free where caches and saves go (%LOCALAPPDATA%): 20 GB or more recommended")
             },
@@ -414,11 +414,11 @@ fn install_dir_problem(dir: &Path) -> Option<&'static str> {
     if s.contains(r"\program files") {
         return Some(t(
             "Not Program Files: the program writes files beside itself there, which needs administrator rights.",
-            "不要选 Program Files：程序会在自己旁边写文件，那里需要管理员权限。",
+            "No uses Program Files: el programa escribe archivos a su lado y allí hacen falta permisos de administrador.",
         ));
     }
     if s.trim().is_empty() || dir.is_relative() {
-        return Some(t("Choose a full folder path.", "请选择完整的文件夹路径。"));
+        return Some(t("Choose a full folder path.", "Elige una ruta de carpeta completa."));
     }
     None
 }
@@ -441,7 +441,7 @@ fn install(plan: &Plan) -> (Vec<Done>, Option<PathBuf>) {
     let mut log = Vec::new();
     let mut push = |ok: bool, text: String| log.push(Done { ok, text });
     if let Err(e) = std::fs::create_dir_all(&plan.dir) {
-        push(false, format!("{} {}: {e}", t("Could not make", "无法创建"), plan.dir.display()));
+        push(false, format!("{} {}: {e}", t("Could not make", "No se pudo crear"), plan.dir.display()));
         return (log, None);
     }
     // The program.
@@ -450,14 +450,14 @@ fn install(plan: &Plan) -> (Vec<Done>, Option<PathBuf>) {
     let same = std::fs::canonicalize(&me).ok().zip(std::fs::canonicalize(&target).ok()).is_some_and(|(a, b)| a == b);
     if !same {
         match std::fs::copy(&me, &target) {
-            Ok(_) => push(true, format!("{} {}", t("Copied the program to", "已复制程序到"), target.display())),
+            Ok(_) => push(true, format!("{} {}", t("Copied the program to", "Programa copiado a"), target.display())),
             Err(e) => {
-                push(false, format!("{} {}: {e}", t("Could not copy the program to", "无法复制程序到"), target.display()));
+                push(false, format!("{} {}: {e}", t("Could not copy the program to", "No se pudo copiar el programa a"), target.display()));
                 return (log, None);
             }
         }
     } else {
-        push(true, format!("{} {}", t("The program is already in", "程序已在"), plan.dir.display()));
+        push(true, format!("{} {}", t("The program is already in", "El programa ya está en"), plan.dir.display()));
     }
     // Its packed folders (D3D12, fsr, dlss, shader-replace), written by its own start.
     let unpacked = std::process::Command::new(&target)
@@ -469,46 +469,46 @@ fn install(plan: &Plan) -> (Vec<Done>, Option<PathBuf>) {
     push(
         unpacked && plan.dir.join("D3D12").is_dir(),
         if unpacked {
-            t("Wrote D3D12, fsr, dlss and shader-replace beside it", "已在旁边写出 D3D12、fsr、dlss 和 shader-replace").into()
+            t("Wrote D3D12, fsr, dlss and shader-replace beside it", "Se escribieron D3D12, fsr, dlss y shader-replace a su lado").into()
         } else {
-            t("Its folders will be written at its first start", "它的文件夹会在第一次启动时写出").into()
+            t("Its folders will be written at its first start", "Sus carpetas se escribirán en el primer inicio").into()
         },
     );
     // The guide.
     let guide = plan.dir.join(GUIDE_NAME);
     match std::fs::write(&guide, GUIDE) {
-        Ok(()) => push(true, format!("{} {}", t("Wrote the guide:", "已写出教程："), guide.display())),
-        Err(e) => push(false, format!("{} {e}", t("Could not write the guide:", "无法写出教程："))),
+        Ok(()) => push(true, format!("{} {}", t("Wrote the guide:", "Guía escrita:"), guide.display())),
+        Err(e) => push(false, format!("{} {e}", t("Could not write the guide:", "No se pudo escribir la guía:"))),
     }
     // The launcher's settings: the game, and the language chosen here.
     let mut c = super::kept();
     c.exe = plan.game.to_string_lossy().into_owned();
-    c.chinese = i18n::chinese();
+    c.spanish = i18n::spanish();
     match super::keep(&c) {
-        Ok(()) => push(true, format!("{} {}", t("The launcher will start", "启动器将启动"), plan.game.display())),
-        Err(e) => push(false, format!("{} {e:#}", t("Could not save the launcher's settings:", "无法保存启动器设置："))),
+        Ok(()) => push(true, format!("{} {}", t("The launcher will start", "El lanzador iniciará"), plan.game.display())),
+        Err(e) => push(false, format!("{} {e:#}", t("Could not save the launcher's settings:", "No se pudieron guardar los ajustes del lanzador:"))),
     }
     // Windows' high-performance graphics card for it (Settings → System →
     // Display → Graphics does the same).
     if plan.gpu_pref {
         let ok = set_gpu_preference(&target);
         push(ok, if ok {
-            t("Windows uses the high-performance graphics card for it", "Windows 会为它使用高性能显卡").into()
+            t("Windows uses the high-performance graphics card for it", "Windows usará la tarjeta gráfica de alto rendimiento para él").into()
         } else {
-            t("Could not set the high-performance graphics card", "无法设置高性能显卡").into()
+            t("Could not set the high-performance graphics card", "No se pudo configurar la tarjeta gráfica de alto rendimiento").into()
         });
     }
     // Shortcuts.
     let name = t("Joshua Launcher", "Joshua Launcher");
     for (wanted, folder, label) in [
-        (plan.desktop, shell_folder(Folder::Desktop), t("desktop", "桌面")),
-        (plan.start_menu, shell_folder(Folder::Programs), t("Start menu", "开始菜单")),
+        (plan.desktop, shell_folder(Folder::Desktop), t("desktop", "escritorio")),
+        (plan.start_menu, shell_folder(Folder::Programs), t("Start menu", "Menú Inicio")),
     ] {
         if !wanted {
             continue;
         }
         let made = folder.map(|f| f.join(format!("{name}.lnk"))).is_some_and(|lnk| make_shortcut(&lnk, &target, &plan.dir));
-        push(made, format!("{} {label}", if made { t("Shortcut on the", "已创建快捷方式：") } else { t("No shortcut on the", "未能创建快捷方式：") }));
+        push(made, format!("{} {label}", if made { t("Shortcut on the", "Acceso directo en el") } else { t("No shortcut on the", "Sin acceso directo en el") }));
     }
     (log, Some(target))
 }
@@ -629,12 +629,12 @@ impl Page {
     }
     fn label(self) -> &'static str {
         match self {
-            Page::Welcome => t("Welcome", "欢迎"),
-            Page::Check => t("Check your PC", "检查电脑"),
-            Page::Game => t("Your game", "选择游戏"),
-            Page::Install => t("Install", "安装"),
-            Page::Finish => t("Finish", "完成"),
-            Page::Update => t("Update", "更新"),
+            Page::Welcome => t("Welcome", "Bienvenida"),
+            Page::Check => t("Check your PC", "Revisa tu PC"),
+            Page::Game => t("Your game", "Tu juego"),
+            Page::Install => t("Install", "Instalar"),
+            Page::Finish => t("Finish", "Fin"),
+            Page::Update => t("Update", "Actualizar"),
         }
     }
 }
@@ -712,7 +712,7 @@ fn start_update(hwnd: HWND) {
             return None;
         }
         s.updating = true;
-        s.update_note = Some(t("Downloading and checking...", "正在下载并校验...").to_owned());
+        s.update_note = Some(t("Downloading and checking...", "Descargando y comprobando...").to_owned());
         s.release.clone()
     })
     .flatten() else {
@@ -734,18 +734,18 @@ fn update_card(c: &Canvas, regions: &mut Vec<([i32; 4], Act)>, hot: Option<Act>,
     let card = [X0, y, CW, 64];
     c.round_argb(card, 10, argb(INFO, 0x1c));
     c.stroke_round_argb(card, 10, 1.0, argb(INFO, 0x70));
-    let head = if i18n::chinese() {
-        format!("有新版本：{}（当前 {}）", rel.tag, super::update::current())
+    let head = if i18n::spanish() {
+        format!("Nueva versión: {} (esta es {})", rel.tag, super::update::current())
     } else {
         format!("{} is available (this is {})", rel.tag, super::update::current())
     };
     c.text(&head, [X0 + 18, y + 10, CW - 200, 22], 14, 700, INK, LEFT);
     let note = s.update_note.clone().unwrap_or_else(|| {
-        t("From GitHub Releases, checked against its SHA-256; saves and settings stay.", "来自 GitHub Releases，按 SHA-256 校验；存档和设置会保留。").to_owned()
+        t("From GitHub Releases, checked against its SHA-256; saves and settings stay.", "De GitHub Releases, comprobada con su SHA-256; las partidas y los ajustes se conservan.").to_owned()
     });
     c.text(&note, [X0 + 18, y + 34, CW - 200, 20], 12, 400, SUBTEXT, LEFT);
     if !s.updating {
-        button(c, regions, hot, [X0 + CW - 156, y + 14, 140, 36], t("Update now", "立即更新"), Act::Update, true);
+        button(c, regions, hot, [X0 + CW - 156, y + 14, 140, 36], t("Update now", "Actualizar ahora"), Act::Update, true);
     }
 }
 
@@ -829,10 +829,10 @@ fn switch(c: &Canvas, regions: &mut Vec<([i32; 4], Act)>, hot: Option<Act>, y: i
 
 fn level_colour(l: Level) -> (u32, &'static str) {
     match l {
-        Level::Good => (GOOD, t("OK", "正常")),
-        Level::Note => (INFO, t("INFO", "提示")),
-        Level::Warn => (ACCENT, t("CHECK", "建议")),
-        Level::Bad => (DANGER, t("PROBLEM", "问题")),
+        Level::Good => (GOOD, t("OK", "OK")),
+        Level::Note => (INFO, t("INFO", "INFO")),
+        Level::Warn => (ACCENT, t("CHECK", "REVISAR")),
+        Level::Bad => (DANGER, t("PROBLEM", "PROBLEMA")),
     }
 }
 
@@ -851,7 +851,7 @@ fn path_field(c: &Canvas, regions: &mut Vec<([i32; 4], Act)>, hot: Option<Act>, 
     let field = [X0, FIELD_Y, CW - 136, 44];
     c.round_argb(field, 10, FIELD_ARGB);
     c.stroke_round_argb(field, 10, 1.0, BORDER_ARGB);
-    button(c, regions, hot, [X0 + CW - 124, FIELD_Y + 2, 124, 40], t("Browse...", "浏览..."), act, false);
+    button(c, regions, hot, [X0 + CW - 124, FIELD_Y + 2, 124, 40], t("Browse...", "Examinar..."), act, false);
 }
 
 fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
@@ -862,7 +862,7 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
     c.fill_rect_argb([RAIL, 0, W - RAIL, H], STAGE_ARGB);
     c.line_argb(RAIL, 0, RAIL, H, 1.0, HAIRLINE_ARGB);
     c.text("Joshua Launcher", [28, 30, RAIL - 40, 30], 22, 800, INK, LEFT);
-    c.text(t("RDNA3  ·  SETUP", "RDNA3  ·  安装向导"), [28, 60, RAIL - 40, 18], 11, 700, ACCENT, LEFT);
+    c.text(t("RDNA3  ·  SETUP", "RDNA 3  ·  CONFIGURACIÓN"), [28, 60, RAIL - 40, 18], 11, 700, ACCENT, LEFT);
     let now = s.page.index();
     for (i, p) in Page::ALL.iter().enumerate() {
         let y = 120 + i as i32 * 52;
@@ -883,18 +883,18 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
         let colour = if i == now { INK } else if i < now { SUBTEXT } else { DIM };
         c.text(p.label(), [68, y, RAIL - 76, 28], 14, if i == now { 700 } else { 500 }, colour, LEFT);
     }
-    button(c, &mut regions, hot, [28, H - 56, RAIL - 56, 34], t("中文", "English"), Act::Lang, false);
+    button(c, &mut regions, hot, [28, H - 56, RAIL - 56, 34], t("ES", "EN"), Act::Lang, false);
 
     // The header.
     let installed = s.installed.is_some();
     let (title, sub) = match s.page {
-        Page::Update => (t("Update Joshua Launcher", "更新 Joshua Launcher"), t("A newer release is out. Updating replaces only the program; saves, settings and caches stay.", "有新版本发布。更新只替换程序本身；存档、设置和缓存都会保留。")),
-        Page::Welcome => (t("Set up Joshua Launcher", "安装 Joshua Launcher"), t("About five minutes. Nothing changes on your PC until you press Install.", "大约五分钟。按下“安装”之前不会改动你的电脑。")),
-        Page::Check => (t("Your PC", "你的电脑"), t("What matters for this game. Fix what is marked CHECK before the first start.", "与本游戏有关的项目。首次启动前请处理标为“建议”的项目。")),
-        Page::Game => (t("Your copy of the game", "你的游戏"), t("Nothing of the game comes with this program: point it at your own copy.", "本程序不含任何游戏内容：请指向你自己的游戏副本。")),
-        Page::Install if !installed => (t("Where to install", "安装位置"), t("A folder of its own, not Program Files: it writes D3D12, fsr, dlss and shader-replace beside itself.", "单独的文件夹，不要用 Program Files：它会在旁边写出 D3D12、fsr、dlss 和 shader-replace。")),
-        Page::Install => (t("Installed", "安装完成"), t("What was done:", "已完成：")),
-        Page::Finish => (t("Ready to play", "可以开始了"), t("Three things to know before the first start.", "首次启动前需要知道的三件事。")),
+        Page::Update => (t("Update Joshua Launcher", "Actualizar Joshua Launcher"), t("A newer release is out. Updating replaces only the program; saves, settings and caches stay.", "Hay una versión más reciente. Actualizar solo sustituye el programa; las partidas, los ajustes y las cachés se conservan.")),
+        Page::Welcome => (t("Set up Joshua Launcher", "Configurar Joshua Launcher"), t("About five minutes. Nothing changes on your PC until you press Install.", "Unos cinco minutos. No se cambia nada en tu PC hasta que pulses Instalar.")),
+        Page::Check => (t("Your PC", "Tu PC"), t("What matters for this game. Fix what is marked CHECK before the first start.", "Lo que importa para este juego. Resuelve lo marcado como REVISAR antes del primer inicio.")),
+        Page::Game => (t("Your copy of the game", "Tu copia del juego"), t("Nothing of the game comes with this program: point it at your own copy.", "Este programa no incluye nada del juego: señala tu propia copia.")),
+        Page::Install if !installed => (t("Where to install", "Dónde instalar"), t("A folder of its own, not Program Files: it writes D3D12, fsr, dlss and shader-replace beside itself.", "Una carpeta propia, no Program Files: escribe D3D12, fsr, dlss y shader-replace a su lado.")),
+        Page::Install => (t("Installed", "Instalado"), t("What was done:", "Lo que se hizo:")),
+        Page::Finish => (t("Ready to play", "Listo para jugar"), t("Three things to know before the first start.", "Tres cosas que debes saber antes del primer inicio.")),
     };
     c.text(title, [X0, 30, CW, 40], 28, 700, INK, LEFT);
     c.text(sub, [X0, 74, CW, 44], 14, 400, SUBTEXT, WRAP);
@@ -904,11 +904,11 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
     match s.page {
         Page::Welcome => {
             let items: [(&str, &str); 5] = [
-                (t("Check your PC", "检查电脑"), t("Windows, graphics card and driver, memory, page file, processor, disk", "Windows、显卡和驱动、内存、虚拟内存、处理器、磁盘")),
-                (t("Find your game", "找到游戏"), t("game_scarlett_master.exe of your own copy", "你自己副本里的 game_scarlett_master.exe")),
-                (t("Install", "安装"), t("A folder of its own, shortcuts, the high-performance graphics card", "单独的文件夹、快捷方式、高性能显卡")),
-                (t("Point the launcher at the game", "让启动器指向游戏"), t("And keep the language you chose here", "并保留你在这里选的语言")),
-                (t("Write the guide", "写出教程"), t("Everything from drivers to troubleshooting, beside the program", "从驱动到故障排除的全部内容，放在程序旁边")),
+                (t("Check your PC", "Revisa tu PC"), t("Windows, graphics card and driver, memory, page file, processor, disk", "Windows, tarjeta gráfica y controlador, memoria, memoria virtual, procesador, disco")),
+                (t("Find your game", "Encuentra tu juego"), t("game_scarlett_master.exe of your own copy", "game_scarlett_master.exe de tu propia copia")),
+                (t("Install", "Instalar"), t("A folder of its own, shortcuts, the high-performance graphics card", "Una carpeta propia, accesos directos, la tarjeta gráfica de alto rendimiento")),
+                (t("Point the launcher at the game", "Apunta el lanzador al juego"), t("And keep the language you chose here", "Y conserva el idioma que elijas aquí")),
+                (t("Write the guide", "Escribe la guía"), t("Everything from drivers to troubleshooting, beside the program", "Todo, desde controladores hasta solución de problemas, junto al programa")),
             ];
             for (i, (head, body)) in items.iter().enumerate() {
                 numbered_card(c, top + i as i32 * 66, 56, i + 1, head, body);
@@ -918,7 +918,7 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
         Page::Update => {
             update_card(c, &mut regions, hot, s, top);
             if s.release.is_none() {
-                c.text(t("This is the newest release.", "这已经是最新版本。"), [X0, top, CW, 24], 14, 500, SUBTEXT, LEFT);
+                c.text(t("This is the newest release.", "Esta ya es la versión más reciente."), [X0, top, CW, 24], 14, 500, SUBTEXT, LEFT);
             }
         }
         Page::Check => {
@@ -947,9 +947,9 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
                 }
                 if chk.fix != Fix::None {
                     let label = match chk.fix {
-                        Fix::PageFile => t("Fix", "修复"),
-                        Fix::DriverPage(_) => t("Driver page", "驱动下载"),
-                        Fix::AmdSoftware => t("Open", "打开"),
+                        Fix::PageFile => t("Fix", "Arreglar"),
+                        Fix::DriverPage(_) => t("Driver page", "Descargar controlador"),
+                        Fix::AmdSoftware => t("Open", "Abrir"),
                         Fix::None => "",
                     };
                     button(c, &mut regions, hot, [X0 + CW - 108, y + (h - 30) / 2, 96, 30], label, Act::Fix(i), false);
@@ -957,14 +957,14 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
             }
         }
         Page::Game => {
-            path_field(c, &mut regions, hot, t("GAME FILE", "游戏文件"), Act::BrowseGame);
+            path_field(c, &mut regions, hot, t("GAME FILE", "ARCHIVO DEL JUEGO"), Act::BrowseGame);
             let game = edit_text(hwnd, ID_GAME_EDIT);
             let path = Path::new(&game);
             let ok = path.is_file() && path.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(TITLE));
             let (col, msg) = if ok {
-                (GOOD, t("\u{2713}  Found. The launcher will start this game.", "\u{2713}  已找到。启动器将启动这个游戏。"))
+                (GOOD, t("\u{2713}  Found. The launcher will start this game.", "\u{2713}  Encontrado. El lanzador iniciará este juego."))
             } else {
-                (DIM, t("Choose game_scarlett_master.exe in your game's folder (for example D:\\game\\).", "请选择游戏文件夹里的 game_scarlett_master.exe（例如 D:\\game\\）。"))
+                (DIM, t("Choose game_scarlett_master.exe in your game's folder (for example D:\\game\\).", "Elige game_scarlett_master.exe en la carpeta de tu juego (por ejemplo D:\\game\\)."))
             };
             c.text(msg, [X0, FIELD_Y + 56, CW, 20], 13, 500, col, LEFT);
             let tip = [X0, FIELD_Y + 100, CW, 92];
@@ -973,7 +973,7 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
             c.text(
                 t(
                     "The game folder holds game_scarlett_master.exe and the game's own files. Keep it where it is: Joshua Launcher reads it in place and writes nothing into it, except a fidelityfx folder if you add FSR 4 Lite yourself.",
-                    "游戏文件夹里有 game_scarlett_master.exe 和游戏自己的文件。保持原位即可：Joshua Launcher 直接读取它，不往里写任何东西（除非你自己添加 FSR 4 Lite 的 fidelityfx 文件夹）。",
+                    "La carpeta del juego contiene game_scarlett_master.exe y los archivos del propio juego. Déjala donde está: Joshua Launcher la lee tal cual y no escribe nada en ella, salvo una carpeta fidelityfx si añades tú mismo FSR 4 Lite.",
                 ),
                 [X0 + 18, FIELD_Y + 112, CW - 36, 72],
                 13,
@@ -983,14 +983,14 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
             );
         }
         Page::Install if !installed && s.installing => {
-            c.text(t("Installing: copying the program and writing its folders...", "正在安装：复制程序并写出它的文件夹..."), [X0, top + 20, CW, 24], 14, 600, ACCENT, LEFT);
+            c.text(t("Installing: copying the program and writing its folders...", "Instalando: copiando el programa y escribiendo sus carpetas..."), [X0, top + 20, CW, 24], 14, 600, ACCENT, LEFT);
         }
         Page::Install if !installed => {
-            path_field(c, &mut regions, hot, t("INSTALL FOLDER", "安装文件夹"), Act::BrowseDir);
+            path_field(c, &mut regions, hot, t("INSTALL FOLDER", "CARPETA DE INSTALACIÓN"), Act::BrowseDir);
             let opts: [(&str, &str); 3] = [
-                (t("Desktop shortcut", "桌面快捷方式"), t("Joshua Launcher on the desktop", "在桌面放一个 Joshua Launcher")),
-                (t("Start menu shortcut", "开始菜单快捷方式"), t("Find it by typing Joshua Launcher", "输入 Joshua Launcher 即可找到")),
-                (t("High-performance graphics card", "高性能显卡"), t("Windows hands it the strongest GPU (matters on PCs with two GPUs)", "让 Windows 给它最强的显卡（有两块显卡的电脑需要）")),
+                (t("Desktop shortcut", "Acceso directo en el escritorio"), t("Joshua Launcher on the desktop", "Joshua Launcher en el escritorio")),
+                (t("Start menu shortcut", "Acceso directo en el Menú Inicio"), t("Find it by typing Joshua Launcher", "Búscalo escribiendo Joshua Launcher")),
+                (t("High-performance graphics card", "Tarjeta gráfica de alto rendimiento"), t("Windows hands it the strongest GPU (matters on PCs with two GPUs)", "Windows le da la GPU más potente (importa en PCs con dos GPU)")),
             ];
             for (i, (label, note)) in opts.iter().enumerate() {
                 switch(c, &mut regions, hot, FIELD_Y + 70 + i as i32 * 62, s.options[i], label, note, i);
@@ -1007,37 +1007,37 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
         }
         Page::Finish => {
             let items: [(&str, &str); 3] = [
-                (t("Check two settings", "检查两项设置"), t("In the launcher: Settings → Display (your monitor's resolution) and Upscaling. FSR 3.1 is the fastest on RX 7000.", "启动器里：设置 → 显示（选你的显示器分辨率）和超分辨率。在 RX 7000 上 FSR 3.1 最快。")),
-                (t("The first start takes 20 to 30 minutes", "第一次启动需要 20 到 30 分钟"), t("It compiles the game's shaders and pipelines once. Leave it running; later starts take a minute or two.", "它会编译一次游戏的着色器和管线。请让它运行完；之后每次启动只要一两分钟。")),
-                (t("Keys in game", "游戏中的按键"), t("F1 Joshua Launcher's menu  ·  F10 larp's settings  ·  F3 performance panel", "F1 Joshua Launcher 菜单  ·  F10 larp 设置  ·  F3 性能面板")),
+                (t("Check two settings", "Revisa dos ajustes"), t("In the launcher: Settings → Display (your monitor's resolution) and Upscaling. FSR 3.1 is the fastest on RX 7000.", "En el lanzador: Ajustes → Pantalla (la resolución de tu monitor) y Escalado. En RX 7000, FSR 3.1 es el más rápido.")),
+                (t("The first start takes 20 to 30 minutes", "El primer inicio tarda de 20 a 30 minutos"), t("It compiles the game's shaders and pipelines once. Leave it running; later starts take a minute or two.", "Compila una vez los shaders y pipelines del juego. Déjalo terminar; los siguientes inicios tardan uno o dos minutos.")),
+                (t("Keys in game", "Teclas en el juego"), t("F1 Joshua Launcher's menu  ·  F10 larp's settings  ·  F3 performance panel", "F1 menú de Joshua Launcher  ·  F10 ajustes de larp  ·  F3 panel de rendimiento")),
             ];
             for (i, (head, body)) in items.iter().enumerate() {
                 numbered_card(c, top + i as i32 * 84, 74, i + 1, head, body);
             }
-            switch(c, &mut regions, hot, top + 3 * 84 + 8, s.options[OPT_GUIDE], t("Open the guide", "打开教程"), t("Drivers, settings, troubleshooting: everything on one page", "驱动、设置、故障排除：全部在一页里"), OPT_GUIDE);
+            switch(c, &mut regions, hot, top + 3 * 84 + 8, s.options[OPT_GUIDE], t("Open the guide", "Abrir la guía"), t("Drivers, settings, troubleshooting: everything on one page", "Controladores, ajustes y solución de problemas: todo en una página"), OPT_GUIDE);
         }
     }
 
     // The bottom bar.
     c.line_argb(RAIL, BAR, W, BAR, 1.0, HAIRLINE_ARGB);
     let next_label = match s.page {
-        Page::Install if !installed => t("Install", "安装"),
-        Page::Finish => t("Start Joshua Launcher", "启动 Joshua Launcher"),
-        Page::Update => t("Update now", "立即更新"),
-        _ => t("Next", "下一步"),
+        Page::Install if !installed => t("Install", "Instalar"),
+        Page::Finish => t("Start Joshua Launcher", "Iniciar Joshua Launcher"),
+        Page::Update => t("Update now", "Actualizar ahora"),
+        _ => t("Next", "Siguiente"),
     };
     if !(s.page == Page::Update && (s.updating || s.release.is_none())) && !s.installing {
         button(c, &mut regions, hot, [W - 36 - 168, BAR + 18, 168, 38], next_label, if s.page == Page::Update { Act::Update } else { Act::Next }, true);
     }
     if !matches!(s.page, Page::Welcome | Page::Finish | Page::Update) && !(s.page == Page::Install && installed) {
-        button(c, &mut regions, hot, [W - 36 - 168 - 12 - 110, BAR + 18, 110, 38], t("Back", "上一步"), Act::Back, false);
+        button(c, &mut regions, hot, [W - 36 - 168 - 12 - 110, BAR + 18, 110, 38], t("Back", "Atrás"), Act::Back, false);
     }
     let mut x = X0;
     if s.page == Page::Check {
-        button(c, &mut regions, hot, [x, BAR + 18, 130, 38], t("Check again", "重新检查"), Act::Recheck, false);
+        button(c, &mut regions, hot, [x, BAR + 18, 130, 38], t("Check again", "Comprobar de nuevo"), Act::Recheck, false);
         x += 142;
     }
-    let cancel = if s.page == Page::Update { t("Later", "以后再说") } else if s.page == Page::Finish || installed { t("Close", "关闭") } else { t("Cancel", "取消") };
+    let cancel = if s.page == Page::Update { t("Later", "Más tarde") } else if s.page == Page::Finish || installed { t("Close", "Cerrar") } else { t("Cancel", "Cancelar") };
     button(c, &mut regions, hot, [x, BAR + 18, 100, 38], cancel, Act::Cancel, false);
     s.regions = regions;
 }
@@ -1045,7 +1045,7 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
 // ---- behaviour ----
 
 fn message_box(hwnd: HWND, text: &str, flags: MESSAGEBOX_STYLE) -> i32 {
-    let (text, title) = (wide(text), wide(t("Joshua Launcher setup", "Joshua Launcher 安装向导")));
+    let (text, title) = (wide(text), wide(t("Joshua Launcher setup", "Configuración de Joshua Launcher")));
     // SAFETY: NUL-terminated strings, our window.
     unsafe { MessageBoxW(hwnd, text.as_ptr(), title.as_ptr(), flags) }
 }
@@ -1080,7 +1080,7 @@ fn browse_game(hwnd: HWND) {
 fn browse_dir(hwnd: HWND) {
     use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
     use windows_sys::Win32::UI::Shell::{BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS, BROWSEINFOW, SHBrowseForFolderW, SHGetPathFromIDListW};
-    let title = wide(t("Choose the folder for Joshua Launcher", "选择 Joshua Launcher 的安装文件夹"));
+    let title = wide(t("Choose the folder for Joshua Launcher", "Elige la carpeta de instalación de Joshua Launcher"));
     let mut name = vec![0u16; 260];
     let info = BROWSEINFOW {
         hwndOwner: hwnd,
@@ -1130,7 +1130,7 @@ fn act(hwnd: HWND, a: Act) {
     let Some(page) = with(|s| s.page) else { return };
     match a {
         Act::Lang => {
-            i18n::set_chinese(!i18n::chinese());
+            i18n::set_spanish(!i18n::spanish());
             if page != Page::Welcome {
                 let found = checks();
                 with(|s| s.checks = found);
@@ -1193,7 +1193,7 @@ fn act(hwnd: HWND, a: Act) {
                 if game.is_file() && named {
                     go(hwnd, Page::Install);
                 } else {
-                    message_box(hwnd, t("Choose game_scarlett_master.exe of your own copy of the game.", "请选择你自己游戏副本里的 game_scarlett_master.exe。"), MB_OK | MB_ICONWARNING);
+                    message_box(hwnd, t("Choose game_scarlett_master.exe of your own copy of the game.", "Elige game_scarlett_master.exe de tu propia copia del juego."), MB_OK | MB_ICONWARNING);
                 }
             }
             Page::Install if with(|s| s.installed.is_some()).unwrap_or(false) => go(hwnd, Page::Finish),
@@ -1356,7 +1356,7 @@ extern "system" fn proc_(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT 
                         .is_ok();
                     with(|s| {
                         s.updating = false;
-                        s.update_note = Some(if started { t("Updated. Starting the new version...", "已更新，正在启动新版本...") } else { t("Updated. Start Joshua Launcher again.", "已更新，请重新启动 Joshua Launcher。") }.to_owned());
+                        s.update_note = Some(if started { t("Updated. Starting the new version...", "Actualizado. Iniciando la nueva versión...") } else { t("Updated. Start Joshua Launcher again.", "Actualizado. Inicia Joshua Launcher de nuevo.") }.to_owned());
                         s.outcome = None;
                         s.restarted = true;
                     });
@@ -1366,7 +1366,7 @@ extern "system" fn proc_(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT 
                 Some(Err(why)) => {
                     with(|s| {
                         s.updating = false;
-                        s.update_note = Some(format!("{} {why}", t("Not updated:", "未更新：")));
+                        s.update_note = Some(format!("{} {why}", t("Not updated:", "No actualizado:")));
                     });
                     redraw(hwnd);
                 }
@@ -1418,7 +1418,7 @@ fn run_at(first: Page, release: Option<super::update::Release>) -> Outcome {
         AdjustWindowRect(&mut r, style, 0);
         let (sw, sh) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
         let (ww, wh) = (r.right - r.left, r.bottom - r.top);
-        let title = wide("Joshua Launcher · Setup / 安装向导");
+        let title = wide(&format!("Joshua Launcher · {}", t("Setup", "Configuración")));
         let hwnd = CreateWindowExW(0, class.as_ptr(), title.as_ptr(), style, (sw - ww) / 2, (sh - wh) / 2, ww, wh, null_mut(), null_mut(), instance, null());
         if hwnd.is_null() {
             return Outcome::Closed;

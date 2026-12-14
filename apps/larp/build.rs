@@ -86,12 +86,22 @@ fn main() {
 }
 
 /// The program's version resource and icon, so Explorer's Properties show
-/// Joshua Launcher and version 1.0.0 rather than a bare filename and the
+/// Joshua Launcher and its version rather than a bare filename and the
 /// generic icon, and the taskbar and shortcuts take the `JL` icon.
 #[cfg(windows)]
 fn metadata() {
     println!("cargo:rerun-if-changed=assets/joshua.ico");
-    let version = 1u64 << 48; // 1.0.0.0
+    println!("cargo:rerun-if-changed=Cargo.toml");
+    // FILEVERSION is MAJOR.MINOR.PATCH.0, from the package's own version.
+    let part = |key: &str| {
+        std::env::var(key)
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0)
+    };
+    let version = (part("CARGO_PKG_VERSION_MAJOR") << 48)
+        | (part("CARGO_PKG_VERSION_MINOR") << 32)
+        | (part("CARGO_PKG_VERSION_PATCH") << 16);
     let mut res = winresource::WindowsResource::new();
     res.set_icon("assets/joshua.ico")
         .set("ProductName", "Joshua Launcher")

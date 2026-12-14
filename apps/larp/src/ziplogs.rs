@@ -908,7 +908,7 @@ mod encoding_tests {
 
     #[test]
     fn unicode_entry_names_are_marked_as_utf8_in_both_headers() {
-        let name = "logs/日本語.log";
+        let name = "logs/ñandú.log";
         let dest = std::env::temp_dir().join(format!("larp-zip-utf8-{}.zip", std::process::id()));
         super::write_zip(&dest, &[(name.to_owned(), Vec::new())]).unwrap();
         let zip = std::fs::read(&dest).unwrap();

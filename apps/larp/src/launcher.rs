@@ -752,7 +752,7 @@ fn kept() -> Choices {
     let mut c = Choices::read_for(&own, &read("overlay.txt"), vendor);
     c.adapter.clear();
     c.mouse = controls::load();
-    i18n::set_chinese(c.chinese);
+    i18n::set_spanish(c.spanish);
     // What the game's menus (F1, F10) changed since the launcher last kept its
     // choices: larp's settings.ini, when newer than launcher.txt.
     c.settle_then_take(&own, newer_game_settings().as_deref());
@@ -863,8 +863,8 @@ fn first_start(home: Option<&Path>) -> bool {
 /// Asks whether to update to `release` now.
 fn ask_update(release: &update::Release) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{IDYES, MB_ICONINFORMATION, MB_YESNO, MessageBoxW};
-    let text = if i18n::chinese() {
-        format!("Joshua Launcher {} 已发布（当前 {}）。\n\n现在更新吗？只替换程序本身，存档和设置都会保留。", release.tag, update::current())
+    let text = if i18n::spanish() {
+        format!("Joshua Launcher {} ya está disponible (esta es {}).\n\n¿Actualizar ahora? Solo se sustituye el programa; las partidas y los ajustes se conservan.", release.tag, update::current())
     } else {
         format!("Joshua Launcher {} is out (this is {}).\n\nUpdate now? Only the program is replaced; saves and settings stay.", release.tag, update::current())
     };
