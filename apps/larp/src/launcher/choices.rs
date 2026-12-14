@@ -335,8 +335,14 @@ impl Choices {
         c.extra = own.get("extra").cloned().unwrap_or_default();
         c.data_dir = own.get("data_dir").cloned().unwrap_or_default();
         c.cache_dir = own.get("cache_dir").cloned().unwrap_or_default();
-        // Spanish is the default; only an explicit `en` switches to English.
-        c.spanish = own.get("language").map_or(true, |v| v != "en");
+        // Spanish is the default; only an explicit `en` chosen under the
+        // current launcher (`lang_v=2`) switches to English. Older files only
+        // knew English and Chinese, so they start in Spanish too.
+        c.spanish = if own.get("lang_v").is_some_and(|v| v == "2") {
+            own.get("language").map_or(true, |v| v != "en")
+        } else {
+            true
+        };
         if let Some(pos) = own.get("controls").and_then(|v| CONTROLS_MODES.iter().position(|(k, _)| k == v)) {
             c.controls_mode = pos;
         }
@@ -544,6 +550,7 @@ impl Choices {
             ("data_dir", self.data_dir.as_str()),
             ("cache_dir", self.cache_dir.as_str()),
             ("language", if self.spanish { "es" } else { "en" }),
+            ("lang_v", "2"),
             ("controls", CONTROLS_MODES.get(self.controls_mode).map_or("auto", |(k, _)| *k)),
             ("extra", self.extra.as_str()),
             // A 240 cap kept from here on was chosen (`Self::settle_old_cap`).
@@ -1040,12 +1047,12 @@ mod tests {
 
     #[test]
     fn language_defaults_to_spanish() {
-        // No language choice yet (fresh install, or a file from before):
-        // Spanish. An explicit `en` is the only thing that selects English.
+        // No language choice yet: Spanish. Only an explicit `en` saved by the
+        // current launcher (`lang_v=2`) selects English.
         assert!(Choices::default().spanish);
         assert!(Choices::read("", "").spanish);
-        assert!(Choices::read("language=es\n", "").spanish);
-        assert!(!Choices::read("language=en\n", "").spanish);
+        assert!(Choices::read("lang_v=2\nlanguage=es\n", "").spanish);
+        assert!(!Choices::read("lang_v=2\nlanguage=en\n", "").spanish);
         assert!(Choices::default().own().contains("language=es\n"));
         let en = Choices {
             spanish: false,
@@ -1053,5 +1060,9 @@ mod tests {
         };
         assert!(en.own().contains("language=en\n"));
         assert!(!Choices::read(&en.own(), "").spanish);
+        // Files written by 1.0.0 only knew `en`/`zh` and always saved one of
+        // them (English by default): they start in Spanish after updating.
+        assert!(Choices::read("language=en\n", "").spanish);
+        assert!(Choices::read("language=zh\n", "").spanish);
     }
 }

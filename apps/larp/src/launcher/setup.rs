@@ -883,7 +883,7 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
         let colour = if i == now { INK } else if i < now { SUBTEXT } else { DIM };
         c.text(p.label(), [68, y, RAIL - 76, 28], 14, if i == now { 700 } else { 500 }, colour, LEFT);
     }
-    button(c, &mut regions, hot, [28, H - 56, RAIL - 56, 34], t("ES", "EN"), Act::Lang, false);
+    button(c, &mut regions, hot, [28, H - 56, RAIL - 56, 34], t("EN", "ES"), Act::Lang, false);
 
     // The header.
     let installed = s.installed.is_some();

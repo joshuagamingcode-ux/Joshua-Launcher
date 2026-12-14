@@ -948,6 +948,7 @@ const WIDGETS: [Widget; 71] = [
 struct Assets {
     background: usize,
     banner: usize,
+    banner_size: (u32, u32),
 }
 
 static ASSETS: OnceLock<Assets> = OnceLock::new();
@@ -979,8 +980,12 @@ fn decode_bitmap(bytes: &[u8]) -> (usize, u32, u32) {
 fn assets() -> &'static Assets {
     ASSETS.get_or_init(|| {
         let (background, _, _) = decode_bitmap(BACKGROUND_BYTES);
-        let (banner, _, _) = decode_bitmap(BANNER_BYTES);
-        Assets { background, banner }
+        let (banner, banner_w, banner_h) = decode_bitmap(BANNER_BYTES);
+        Assets {
+            background,
+            banner,
+            banner_size: (banner_w, banner_h),
+        }
     })
 }
 
@@ -1717,19 +1722,26 @@ impl Canvas {
         }
     }
 
-    /// Draws `bitmap` inside `at` clipped to rounded corners.
-    fn image_rounded(&self, bitmap: usize, at: [i32; 4], radius: i32) {
-        if bitmap == 0 {
+    /// Draws `bitmap` scaled to cover `at` (cropped, never stretched) and
+    /// clipped to it. `focus_y` picks the visible crop band: `0.0` keeps the
+    /// top of the artwork, `1.0` the bottom.
+    fn image_cover(&self, bitmap: usize, size: (u32, u32), at: [i32; 4], focus_y: f32) {
+        if bitmap == 0 || size.0 == 0 || size.1 == 0 {
             return;
         }
-        self.path(at, radius, |path| {
-            // SAFETY: path belongs to this canvas; the clip is reset right after.
-            unsafe {
-                GdipSetClipPath(self.graphics, path, CombineModeReplace);
-                self.image(bitmap, at);
-                GdipResetClip(self.graphics);
-            }
-        });
+        let [x, y, w, h] = at;
+        let scale = (w as f32 / size.0 as f32).max(h as f32 / size.1 as f32);
+        let dw = (size.0 as f32 * scale).round() as i32;
+        let dh = (size.1 as f32 * scale).round() as i32;
+        let dx = x + (w - dw) / 2;
+        let dy = y - ((dh - h) as f32 * focus_y).round() as i32;
+        // SAFETY: the clip belongs to this canvas and is reset right after
+        // drawing the process-lifetime bitmap.
+        unsafe {
+            GdipSetClipRectI(self.graphics, px(x), px(y), px(w), px(h), CombineModeReplace);
+            self.image(bitmap, [dx, dy, dw, dh]);
+            GdipResetClip(self.graphics);
+        }
     }
 
     pub(super) fn text(
@@ -1922,8 +1934,17 @@ fn draw_top_bar(c: &Canvas, s: &State) {
                     };
                     c.fill_rect_argb(w.at, bg);
                 }
-                // The language button names the other language.
-                let label = if w.what == What::Language && i18n::spanish() { "EN" } else { w.label };
+                // The language button shows the language in use (ES or EN).
+                let label = match w.what {
+                    What::Language => {
+                        if i18n::spanish() {
+                            "ES"
+                        } else {
+                            "EN"
+                        }
+                    }
+                    _ => w.label,
+                };
                 c.text(
                     label,
                     w.at,
@@ -2220,11 +2241,19 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
 }
 
 fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
-    // Balanced cinematic vignette over background.jpg so the centered emblem & skyline pop.
     let strip_y = 478;
-    c.fill_rect_argb([0, TOP_H, WIDTH, strip_y - TOP_H], 0x420b0c0f);
-    c.gradient_v_argb([0, TOP_H, WIDTH, 68], 0x700b0c0f, 0x000b0c0f);
-    c.gradient_v_argb([0, 300, WIDTH, strip_y - 300], 0x000b0c0f, 0xe80b0c0f);
+    // The banner artwork fills the whole hero (full window width), cropped
+    // vertically around the skyline, sunset and car. Dark gradients at the
+    // top and bottom keep the notice bar and subtitle readable over it.
+    let hero = [0, TOP_H, WIDTH, strip_y - TOP_H];
+    if a.banner != 0 {
+        c.image_cover(a.banner, a.banner_size, hero, 0.62);
+    } else {
+        c.fill_rect_argb(hero, 0xff0b0c0f);
+    }
+    c.gradient_v_argb([0, TOP_H, WIDTH, 56], 0x990b0c0f, 0x000b0c0f);
+    c.gradient_v_argb([0, strip_y - 96, WIDTH, 96], 0x000b0c0f, 0xd80b0c0f);
+    c.line_argb(0, strip_y - 1, WIDTH, strip_y - 1, 1.0, 0x553a0f18);
 
     // Optional compact NVIDIA WIP tactical notice bar centered near top.
     let has_nv_banner = s.choices.nvidia || s.gpu.as_ref().is_some_and(|g| g.vendor.is_nvidia());
@@ -2243,40 +2272,25 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
         );
     }
 
-    // The banner artwork is the hero (in place of the old title text), framed
-    // in a rounded red hairline, with the crisp centered subtitle underneath.
-    let hero_top = if has_nv_banner { 90 } else { 54 };
-    let hero_bot = strip_y - 42;
-    let (img_w, img_h) = if has_nv_banner { (604, 340) } else { (664, 374) };
-    let img_x = (WIDTH - img_w) / 2;
-    let img_y = hero_top + ((hero_bot - hero_top) - img_h) / 2;
-    let hero = [img_x, img_y, img_w, img_h];
-    // Soft drop shadow and a subtle red halo behind the artwork.
-    c.round_argb([img_x - 6, img_y - 6, img_w + 12, img_h + 12], 16, 0x55e4002b);
-    c.round_argb([img_x - 2, img_y - 2, img_w + 4, img_h + 4], 14, 0xff16080c);
-    c.image_rounded(a.banner, hero, 12);
-    c.stroke_round_argb(hero, 12, 1.0, 0xff8a1830);
-
+    // Concise status line over the darkened bottom edge of the artwork.
     let target_name = if s.choices.series_s {
         "XBOX SERIES S"
     } else {
         "XBOX SERIES X"
     };
     let subtitle = if i18n::spanish() {
-        format!(
-            "{target_name}  \u{00b7}  ENTORNO DIRECT3D 12  \u{00b7}  MENÚ F1 Y TELEMETRÍA F3"
-        )
+        format!("{target_name}  \u{00b7}  DIRECT3D 12  \u{00b7}  F1 MENÚ  \u{00b7}  F3 RENDIMIENTO")
     } else {
-        format!(
-            "{target_name}  \u{00b7}  DIRECT3D 12 RUNTIME  \u{00b7}  F1 OVERLAY & F3 TELEMETRY"
-        )
+        format!("{target_name}  \u{00b7}  DIRECT3D 12  \u{00b7}  F1 MENU  \u{00b7}  F3 PERFORMANCE")
     };
+    // Small red accent rule above the caption, centered.
+    c.fill_rect_argb([(WIDTH - 28) / 2, strip_y - 42, 28, 2], 0xff00_0000 | ACCENT);
     c.text(
         &subtitle,
-        [80, hero_bot + 2, WIDTH - 160, 20],
+        [80, strip_y - 36, WIDTH - 160, 22],
         11,
-        600,
-        SUBTEXT,
+        700,
+        0xffffffff,
         LINE | DT_CENTER,
     );
 
