@@ -57,6 +57,9 @@ pub(super) struct Choices {
     pub borderless: bool,
     /// No cursor over the game picture (`LARP_HIDE_CURSOR=1`).
     pub hide_cursor: bool,
+    /// Wait for the monitor's refresh at present (`LARP_VSYNC=1`, vertical
+    /// sync); on by default for steady pacing, off lets tearing/VRR run.
+    pub vsync: bool,
     pub ray_tracing: bool,
     /// Hardware ray tracing (`VICTORY_HW_RT=1`; with `ray_tracing` only).
     pub hw_rt: bool,
@@ -194,6 +197,7 @@ impl Default for Choices {
             series_s: false,
             borderless: false,
             hide_cursor: false,
+            vsync: true,
             ray_tracing: false,
             hw_rt: false,
             pc_quality: true,
@@ -359,6 +363,8 @@ impl Choices {
         c.series_s = on("series_s", c.series_s);
         c.borderless = on("borderless", c.borderless);
         c.hide_cursor = on("hide_cursor", c.hide_cursor);
+        // Vertical sync is on unless the file says it was turned off.
+        c.vsync = on("vsync", true);
         c.ray_tracing = on("ray_tracing", c.ray_tracing);
         c.hw_rt = on("hw_rt", c.hw_rt);
         c.pc_quality = on("pc_quality", c.pc_quality);
@@ -531,6 +537,7 @@ impl Choices {
             ("series_s", bit(self.series_s)),
             ("borderless", bit(self.borderless)),
             ("hide_cursor", bit(self.hide_cursor)),
+            ("vsync", bit(self.vsync)),
             ("ray_tracing", bit(self.ray_tracing)),
             ("hw_rt", bit(self.hw_rt)),
             ("pc_quality", bit(self.pc_quality)),
@@ -631,6 +638,8 @@ impl Choices {
         if self.hide_cursor {
             set("LARP_HIDE_CURSOR", "1");
         }
+        // Always explicit: the engine keeps its direct-run default otherwise.
+        set("LARP_VSYNC", if self.vsync { "1" } else { "0" });
         // Only a choice made here: otherwise the variable would go over the
         // game's own F10 choice at every start.
         let prompts = match PROMPT_STYLES.get(self.prompts).map(|(k, _)| *k) {
@@ -768,6 +777,7 @@ mod tests {
             series_s: true,
             borderless: true,
             hide_cursor: true,
+            vsync: false,
             ray_tracing: true,
             hw_rt: false,
             pc_quality: false,
@@ -1043,6 +1053,22 @@ mod tests {
         let s = extra("LARP_A=1 2 LARP_ B=3");
         assert_eq!(s["LARP_A"], "1 2 LARP_ B=3");
         assert_eq!(s.len(), 1);
+    }
+
+    #[test]
+    fn vertical_sync_is_on_by_default_and_persisted() {
+        let def = Choices::default();
+        assert!(def.vsync);
+        assert_eq!(def.settings(false)["LARP_VSYNC"], "1");
+        assert!(Choices::read("", "").vsync);
+        assert!(Choices::read("vsync=1\n", "").vsync);
+        assert!(!Choices::read("vsync=0\n", "").vsync);
+        let off = Choices {
+            vsync: false,
+            ..Choices::default()
+        };
+        assert!(!Choices::read(&off.own(), "").vsync);
+        assert_eq!(off.settings(false)["LARP_VSYNC"], "0");
     }
 
     #[test]

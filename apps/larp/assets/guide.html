@@ -131,7 +131,7 @@
 <tr><td>Radeon Super Resolution</td><td>Desactivado</td><td>Escala toda la pantalla. Joshua Launcher ya escala con FSR. <span class="tag advice">CONSEJO</span></td></tr>
 <tr><td>Frame Rate Target Control</td><td>Desactivado</td><td>Usa mejor el límite de fps de Joshua Launcher para que la generación de fotogramas conozca el límite. <span class="tag advice">CONSEJO</span></td></tr>
 <tr><td>AMD Fluid Motion Frames</td><td>Desactivado</td><td>Genera fotogramas encima de la generación de fotogramas propia de Joshua Launcher. <span class="tag advice">CONSEJO</span></td></tr>
-<tr><td>Wait for Vertical Refresh</td><td>Predeterminado</td><td>Joshua Launcher marca el ritmo de fotogramas por sí mismo. <span class="tag advice">CONSEJO</span></td></tr>
+<tr><td>Wait for Vertical Refresh</td><td>Enhanced Sync (recomendado) o Activado</td><td>Sincroniza la imagen con el monitor y evita tearing y tirones. Con FreeSync, déjalo en Enhanced Sync. Si usas la <strong>Sincronización vertical</strong> del lanzador, también funciona; evita forzarlo a «Desactivado». <span class="tag advice">CONSEJO</span></td></tr>
 <tr><td>Shader Cache</td><td>Optimizado por AMD (predeterminado)</td><td>No lo restablezcas salvo que estés solucionando un problema: un restablecimiento hace que el primer inicio lo compile todo de nuevo. <span class="tag advice">CONSEJO</span></td></tr>
 </table>
 <div class="card note">Ninguno de estos ajustes se ha medido con pruebas. Se desactivan para que sea el juego, y no el controlador, quien decida la tasa de fotogramas y la resolución. Si tienes un motivo para usar alguno, pruébalo.</div>
@@ -154,7 +154,7 @@
 <tr><td>Radeon Super Resolution</td><td>Off</td><td>It upscales the whole screen. Joshua Launcher already upscales with FSR. <span class="tag advice">ADVICE</span></td></tr>
 <tr><td>Frame Rate Target Control</td><td>Off</td><td>Use Joshua Launcher's frame cap instead, so frame generation knows the cap. <span class="tag advice">ADVICE</span></td></tr>
 <tr><td>AMD Fluid Motion Frames</td><td>Off</td><td>It generates frames on top of Joshua Launcher's own frame generation. <span class="tag advice">ADVICE</span></td></tr>
-<tr><td>Wait for Vertical Refresh</td><td>Default</td><td>Joshua Launcher paces frames itself. <span class="tag advice">ADVICE</span></td></tr>
+<tr><td>Wait for Vertical Refresh</td><td>Enhanced Sync (recommended) or On</td><td>Syncs the picture with the monitor and prevents tearing and stutter. With FreeSync, leave it on Enhanced Sync. The launcher's <strong>Vertical sync</strong> switch works too; don't force it to "Off". <span class="tag advice">ADVICE</span></td></tr>
 <tr><td>Shader Cache</td><td>AMD optimized (default)</td><td>Don't reset it unless you're troubleshooting: a reset makes the first start compile everything again. <span class="tag advice">ADVICE</span></td></tr>
 </table>
 <div class="card note">None of these was benchmarked. They are switched off so that the game, not the driver, decides frame rate and resolution. If you have a reason for one of them, try it.</div>
@@ -265,6 +265,7 @@
 <tr><td>Consola</td><td>Series X</td></tr>
 <tr><td>Resolución de salida</td><td>La de tu monitor (4K, 1440p, 3440×1440, 1080p)</td></tr>
 <tr><td>Límite de fps</td><td><strong>60</strong>. No 240 con generación de fotogramas: da tirones y puede hacer que el audio cruja.</td></tr>
+<tr><td>Sincronización vertical</td><td><strong>Activada</strong> (recomendado). Con FreeSync o Enhanced Sync en Radeon Software también puedes dejarla activada; si notas tirones con ambos, usa solo uno.</td></tr>
 <tr><td>Escalado</td><td>Calidad o Equilibrado (Rendimiento para más velocidad)</td></tr>
 <tr><td>Motor de escalado</td><td><strong>FSR 4</strong> (predeterminado en RX 9000: sus unidades FP8 lo ejecutan casi sin coste) o FSR 3.1 (más ligero en tarjetas antiguas)</td></tr>
 <tr><td>Generación de fotogramas</td><td>Desactivada para la menor latencia de entrada; FSR 2x para una imagen más fluida si ya tienes ~40 fps</td></tr>
@@ -285,6 +286,7 @@
 <tr><td>Console</td><td>Series X</td></tr>
 <tr><td>Output resolution</td><td>Your monitor's (4K, 1440p, 3440×1440, 1080p)</td></tr>
 <tr><td>Frame cap</td><td><strong>60</strong>. Not 240 with frame generation: that judders and can make the audio crackle.</td></tr>
+<tr><td>Vertical sync</td><td><strong>On</strong> (recommended). With FreeSync or Enhanced Sync in Radeon Software you can keep it on too; if both cause stutter, use only one.</td></tr>
 <tr><td>Upscaler</td><td>Quality or Balanced (Performance for more speed)</td></tr>
 <tr><td>Upscaler engine</td><td><strong>FSR 4</strong> (the default on RX 9000: its FP8 units run it at almost no cost) or FSR 3.1 (lighter on older cards)</td></tr>
 <tr><td>Frame generation</td><td>Off for the lowest input delay; FSR 2x for a smoother picture when you already have ~40 fps</td></tr>

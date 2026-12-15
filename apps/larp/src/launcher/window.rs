@@ -223,6 +223,7 @@ enum What {
     Cap,
     Borderless,
     HideCursor,
+    VSync,
     Console,
     // Settings -> Upscaling & Quality
     Fsr,
@@ -316,7 +317,7 @@ const fn disp_row(
         kind,
         label,
         help,
-        at: [260, y, 856, 56],
+        at: [260, y, 856, 50],
     }
 }
 
@@ -407,7 +408,7 @@ fn key_cell_at(s: &State, x: i32, y: i32) -> Option<usize> {
     })
 }
 
-const WIDGETS: [Widget; 71] = [
+const WIDGETS: [Widget; 72] = [
     // --- Global top bar (46px high, sharp hairline-separated cells) ---
     Widget {
         what: What::TabPlay,
@@ -624,43 +625,50 @@ const WIDGETS: [Widget; 71] = [
         What::Resolution,
         Kind::Dropdown,
         "Output resolution",
-        106,
+        100,
         "Game presentation resolution (default 4K, native monitor, 16:9, 16:10, 21:9, or 32:9). Non-16:9 modes automatically enable the Hor+ ultrawide patch.",
     ),
     disp_row(
         What::Ultrawide,
         Kind::Switch,
         "Ultrawide Hor+ patch",
-        164,
+        152,
         "Removes the console 16:9 aspect-ratio snap so the camera renders true Hor+ perspective for 16:10, 21:9, and 32:9 displays without stretching.",
     ),
     disp_row(
         What::Cap,
         Kind::Dropdown,
         "Frame cap",
-        164,
+        152,
         "The game's frame rate limit. Synced live with the in-game F1 overlay.",
     ),
     disp_row(
         What::Borderless,
         Kind::Switch,
         "Borderless fullscreen",
-        222,
+        204,
         "Fills the monitor without a window frame.",
     ),
     disp_row(
         What::Console,
         Kind::Dropdown,
         "Console target",
-        280,
+        256,
         "The console the game believes it runs on (picks internal resolution and memory profile).",
     ),
     disp_row(
         What::HideCursor,
         Kind::Switch,
         "Hide cursor",
-        338,
+        308,
         "Hides the mouse cursor over the game picture. It still shows while larp's settings menu is open.",
+    ),
+    disp_row(
+        What::VSync,
+        Kind::Switch,
+        "Vertical sync",
+        360,
+        "Waits for the monitor's refresh before showing each frame: steady pacing without tearing or stutter. Recommended; turn it off only when using FreeSync or Radeon Enhanced Sync in Adrenalin.",
     ),
     // --- Settings -> Upscaling & Quality (Single-column AAA rows) ---
     upsc_row(
@@ -1482,6 +1490,7 @@ fn switch_of(what: What, c: &mut Choices) -> Option<&mut bool> {
         What::Ultrawide => &mut c.ultrawide,
         What::Borderless => &mut c.borderless,
         What::HideCursor => &mut c.hide_cursor,
+        What::VSync => &mut c.vsync,
         What::RayTracing => &mut c.ray_tracing,
         What::HwRt => &mut c.hw_rt,
         What::PcQuality => &mut c.pc_quality,
@@ -2675,6 +2684,7 @@ fn short_row_desc(what: What) -> Option<&'static str> {
         What::HideCursor => {
             "No mouse cursor over the game picture (shown again in the settings menu)."
         }
+        What::VSync => "Waits for the monitor's refresh: steady pacing without tearing. Recommended.",
         What::Console => "Emulated console profile (internal resolution targets and memory tier).",
         What::Fsr => "PC upscaling render tier (NVIDIA DLSS or AMD FSR) in place of the game's.",
         What::FsrVersion => {
@@ -3036,6 +3046,11 @@ fn draw_settings_help(c: &Canvas, s: &State, active_idx: Option<usize>) {
             };
             ("ICONS", val.into(), col)
         }
+        What::VSync => (
+            "VSYNC",
+            if s.choices.vsync { "Active".into() } else { "Off".into() },
+            if s.choices.vsync { GOOD } else { DIM },
+        ),
         What::ToolsPagefile => (
             "ACTIVE",
             if i18n::spanish() {
@@ -3643,7 +3658,7 @@ fn draw_settings(c: &Canvas, s: &State) {
             Kind::SubTab => {
                 let selected = sub_of(w.what) == Some(s.settings_sub);
                 let count = match w.what {
-                    What::SubDisplay => "5",
+                    What::SubDisplay => "6",
                     What::SubUpscaling => "7",
                     What::SubEngine => "9",
                     What::SubGame => "10",

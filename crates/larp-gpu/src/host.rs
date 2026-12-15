@@ -14691,9 +14691,37 @@ fn swap_chain_flags() -> DXGI_SWAP_CHAIN_FLAG {
     if TEARING.load(Ordering::Relaxed) { DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING } else { DXGI_SWAP_CHAIN_FLAG(0) }
 }
 
-/// The flags of a present at interval 0 ([`TEARING`]).
+/// Whether the launcher asked for vertical sync (`LARP_VSYNC=1`/`on`/`true`).
+/// With it on, presents wait for the screen's refresh (`Present(1, 0)`):
+/// steady frame pacing without tearing on fixed-refresh displays. Unset or
+/// off keeps the direct-run default: interval 0, tearing allowed when the
+/// system offers it (G-SYNC, FreeSync, or the driver's Enhanced Sync).
+fn vsync_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| vsync_value(std::env::var("LARP_VSYNC").ok().as_deref()))
+}
+
+/// Reads an `LARP_VSYNC` value: `1`, `on` or `true` (any case, spaces around
+/// ignored) asks for vertical sync; unset, `0`, `off` or `false` does not.
+fn vsync_value(value: Option<&str>) -> bool {
+    value.is_some_and(|v| {
+        matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true")
+    })
+}
+
+/// The sync interval of a present: 1 with vertical sync on, else 0.
+pub(crate) fn present_interval() -> u32 {
+    if vsync_on() { 1 } else { 0 }
+}
+
+/// The flags of a present at interval 0 ([`TEARING`]); none when vertical
+/// sync waits for the refresh instead.
 pub(crate) fn present_flags() -> DXGI_PRESENT {
-    if TEARING.load(Ordering::Relaxed) { DXGI_PRESENT_ALLOW_TEARING } else { DXGI_PRESENT(0) }
+    if TEARING.load(Ordering::Relaxed) && present_interval() == 0 {
+        DXGI_PRESENT_ALLOW_TEARING
+    } else {
+        DXGI_PRESENT(0)
+    }
 }
 
 struct Presenter {
@@ -17512,7 +17540,7 @@ impl Host {
                 if streamline {
                     crate::slfg::before_present(crate::reflex::presenting(), [width, height]);
                 }
-                presented(p.swap_chain.Present(0, present_flags()));
+                presented(p.swap_chain.Present(present_interval(), present_flags()));
                 if streamline {
                     crate::slfg::after_present();
                 }
@@ -17597,7 +17625,7 @@ impl Host {
                 Ordering::Relaxed,
             );
             TEARING.store(
-                !no_tearing && !oversized && asked.is_ok() && tearing.as_bool(),
+                !no_tearing && !oversized && !vsync_on() && asked.is_ok() && tearing.as_bool(),
                 Ordering::Relaxed,
             );
             let desc = DXGI_SWAP_CHAIN_DESC1 {
@@ -17678,6 +17706,7 @@ impl Host {
                 height,
                 format = format.0,
                 tearing = TEARING.load(Ordering::Relaxed),
+                vsync = vsync_on(),
                 "swap chain: presenting to a window"
             );
             self.log_video_memory("right after the swap chain is made");
@@ -19819,5 +19848,20 @@ mod fault_address_tests {
         assert!(fault_in(raw, source).ends_with("below its source)"));
         let va = sign_extended_fault(raw).unwrap_or(raw);
         assert_eq!(fault_in(va, source), " (fault at source +0x40000)");
+    }
+}
+
+#[cfg(test)]
+mod vsync_tests {
+    use super::vsync_value;
+
+    #[test]
+    fn vsync_is_on_only_for_on_values() {
+        for on in ["1", "on", "ON", " true ", "True"] {
+            assert!(vsync_value(Some(on)), "{on:?}");
+        }
+        for off in [None, Some(""), Some("0"), Some("off"), Some("false"), Some("no")] {
+            assert!(!vsync_value(off), "{off:?}");
+        }
     }
 }
