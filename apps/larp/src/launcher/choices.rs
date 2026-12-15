@@ -42,11 +42,15 @@ pub(super) struct Choices {
     pub fsr_chosen: bool,
     /// Use NVIDIA DLSS Super Resolution (via Streamline) in place of AMD FSR.
     pub dlss: bool,
+    /// Use Intel XeSS Super Resolution (`libxess.dll`) in place of AMD FSR.
+    pub xess: bool,
     pub framegen: bool,
     /// Frame generation by FSR 3.1 where FSR 4's is offered too.
     pub framegen_3: bool,
     /// NVIDIA DLSS Frame Generation multiplier: `0` = AMD FSR FG, `2`/`3`/`4` = DLSS FG 2x/3x/4x.
     pub dlss_fg: u8,
+    /// The layer's own frame generation (MVFG) multiplier: `0` off, `2..=6` = MVFG 2x..6x.
+    pub mfg: u8,
     /// Milliseconds, as `VICTORY_FRAME_INTERVAL_MS` takes them.
     pub cap: String,
     /// Output resolution (`""` = stock 4K, `"native"` = primary monitor, or `"WxH"`).
@@ -186,9 +190,11 @@ impl Default for Choices {
             fsr4: false,
             fsr_chosen: false,
             dlss: false,
+            xess: false,
             framegen: false,
             framegen_3: false,
             dlss_fg: 0,
+            mfg: 0,
             // 60: a 30 cap holds back cards that run above it (v3.6 measured
             // 34-39 fps uncapped on an RX 7900 XTX at 1440p to 4K).
             cap: CAPS[2].0.into(),
@@ -284,8 +290,10 @@ impl Choices {
             self.nvidia = true;
             self.fsr4 = false;
             self.dlss = true;
+            self.xess = false;
             self.framegen_3 = true;
             self.dlss_fg = 2;
+            self.mfg = 0;
             self.inplace = 0;
         } else {
             self.nvidia = false;
@@ -294,8 +302,10 @@ impl Choices {
             self.fsr = 1;
             self.fsr4 = true;
             self.dlss = false;
+            self.xess = false;
             self.framegen_3 = false;
             self.dlss_fg = 0;
+            self.mfg = 0;
             self.inplace = 1;
         }
     }
@@ -351,12 +361,19 @@ impl Choices {
             c.controls_mode = pos;
         }
         c.dlss = on("dlss", c.dlss);
+        c.xess = on("xess", false);
+        if c.xess {
+            c.dlss = false;
+        }
         c.framegen_3 = on("framegen_3", c.framegen_3);
         if let Some(v) = own.get("dlss_fg").and_then(|v| v.parse::<u8>().ok()) {
             c.dlss_fg = match v {
                 2..=4 => v,
                 _ => 0,
             };
+        }
+        if let Some(v) = own.get("mfg").and_then(|v| v.parse::<u8>().ok()) {
+            c.mfg = if (2..=6).contains(&v) { v } else { 0 };
         }
         c.output = own.get("output").cloned().unwrap_or_default();
         c.ultrawide = on("ultrawide", c.ultrawide);
@@ -466,8 +483,12 @@ impl Choices {
             self.cap = (*ms).to_owned();
         }
         match set("upscaler") {
-            Some("off") => self.fsr = 0,
-            Some(up @ ("fsr" | "dlss")) => {
+            Some("off") => {
+                self.fsr = 0;
+                self.xess = false;
+            }
+            Some(up @ ("fsr" | "dlss" | "xess")) => {
+                self.xess = up == "xess";
                 if self.nvidia {
                     self.dlss = up == "dlss";
                 }
@@ -488,29 +509,44 @@ impl Choices {
                 _ => {}
             }
         }
+        let multiplier = || match set("frame_generation") {
+            Some(times @ ("2x" | "3x" | "4x" | "5x" | "6x")) => times.as_bytes()[0] - b'0',
+            _ => 2,
+        };
         match set("frame_generation") {
-            Some("off") => self.framegen = false,
-            Some(times @ ("2x" | "3x" | "4x")) => {
+            Some("off") => {
+                self.framegen = false;
+                self.mfg = 0;
+            }
+            Some(times @ ("2x" | "3x" | "4x" | "5x" | "6x")) => {
                 self.framegen = true;
                 if self.nvidia && self.dlss_fg >= 2 {
-                    self.dlss_fg = times.as_bytes()[0] - b'0';
+                    self.dlss_fg = (times.as_bytes()[0] - b'0').min(4);
+                }
+                if self.mfg >= 2 {
+                    self.mfg = times.as_bytes()[0] - b'0';
                 }
             }
             _ => {}
         }
-        // Whose frame generation (the launcher offers DLSS's on NVIDIA cards
-        // and FSR's).
-        if self.nvidia {
-            match set("frame_generator") {
-                Some("fsr") => self.dlss_fg = 0,
-                Some("dlss") if self.dlss_fg < 2 => {
-                    self.dlss_fg = match set("frame_generation") {
-                        Some(times @ ("3x" | "4x")) => times.as_bytes()[0] - b'0',
-                        _ => 2,
-                    };
-                }
-                _ => {}
+        // Whose frame generation (the launcher offers DLSS's on NVIDIA cards,
+        // FSR's and the layer's own MVFG up to 6x on any card).
+        match set("frame_generator") {
+            Some("mvfg") => {
+                self.mfg = multiplier();
+                self.dlss_fg = 0;
             }
+            Some("fsr") => {
+                self.mfg = 0;
+                self.dlss_fg = 0;
+            }
+            Some("dlss") if self.nvidia => {
+                self.mfg = 0;
+                if self.dlss_fg < 2 {
+                    self.dlss_fg = multiplier().min(4);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -522,6 +558,11 @@ impl Choices {
             2..=4 => self.dlss_fg.to_string(),
             _ => "0".to_owned(),
         };
+        let mfg = if (2..=6).contains(&self.mfg) {
+            self.mfg.to_string()
+        } else {
+            "0".to_owned()
+        };
         let threads = THREAD_PROFILES
             .get(self.threads)
             .map_or("auto", |(k, _)| *k);
@@ -529,9 +570,11 @@ impl Choices {
         let all = [
             ("exe", self.exe.as_str()),
             ("dlss", bit(self.dlss)),
+            ("xess", bit(self.xess)),
             ("fsr_chosen", bit(self.fsr_chosen)),
             ("framegen_3", bit(self.framegen_3)),
             ("dlss_fg", dlss_fg.as_str()),
+            ("mfg", mfg.as_str()),
             ("output", self.output.as_str()),
             ("ultrawide", bit(self.ultrawide)),
             ("series_s", bit(self.series_s)),
@@ -590,12 +633,15 @@ impl Choices {
         // DLSS only on NVIDIA cards; FSR elsewhere (FSR 4 where the card has it,
         // else FSR 3.1: larp picks).
         let dlss = self.nvidia && self.dlss;
+        let xess = self.xess && !dlss;
         set(
             "LARP_UPSCALER",
             if !upscaling {
                 "off"
             } else if dlss {
                 "dlss"
+            } else if xess {
+                "xess"
             } else {
                 "fsr"
             },
@@ -607,17 +653,23 @@ impl Choices {
             );
             // The FSR version chosen (`fsr.rs` takes the newest the FidelityFX
             // loader offers of that major version: 4.1.x or 3.1.x).
-            if !dlss {
+            if !dlss && !xess {
                 set("LARP_FSR_VERSION", if self.fsr4 { "4" } else { "3" });
             }
         }
         // Frame generation needs an upscaler: DLSS's at 2x to 4x on NVIDIA
-        // cards, FSR's (2x) elsewhere.
+        // cards, the layer's own MVFG at 2x to 6x on any card, or FSR's (2x).
         let dlss_fg = self.nvidia && self.dlss_fg >= 2;
+        let mfg = self.mfg;
         if upscaling && self.framegen {
-            let times = if dlss_fg { self.dlss_fg.clamp(2, 4) } else { 2 };
-            set("LARP_FRAME_GENERATION", &times.to_string());
-            set("LARP_FRAME_GENERATOR", if dlss_fg { "dlss" } else { "fsr" });
+            if (2..=6).contains(&mfg) {
+                set("LARP_FRAME_GENERATION", &mfg.to_string());
+                set("LARP_FRAME_GENERATOR", "mvfg");
+            } else {
+                let times = if dlss_fg { self.dlss_fg.clamp(2, 4) } else { 2 };
+                set("LARP_FRAME_GENERATION", &times.to_string());
+                set("LARP_FRAME_GENERATOR", if dlss_fg { "dlss" } else { "fsr" });
+            }
         } else {
             set("LARP_FRAME_GENERATION", "0");
         }
@@ -768,9 +820,11 @@ mod tests {
             fsr4: true,
             fsr_chosen: true,
             dlss: true,
+            xess: false,
             framegen: true,
             framegen_3: true,
             dlss_fg: 3,
+            mfg: 0,
             cap: "16.667".into(),
             output: "3440x1440".into(),
             ultrawide: true,
@@ -941,6 +995,25 @@ mod tests {
             ),
             ("4", "dlss")
         );
+
+        // Intel XeSS upscaling with the layer's own MVFG at 4x on any card;
+        // FSR's version line is not passed when XeSS is chosen.
+        let xs = Choices {
+            xess: true,
+            framegen: true,
+            mfg: 4,
+            ..amd.clone()
+        };
+        let s = xs.settings(false);
+        assert_eq!(
+            (
+                s["LARP_UPSCALER"].as_str(),
+                s["LARP_FRAME_GENERATION"].as_str(),
+                s["LARP_FRAME_GENERATOR"].as_str()
+            ),
+            ("xess", "4", "mvfg")
+        );
+        assert!(!s.contains_key("LARP_FSR_VERSION"));
 
         // Frame generation needs the upscaler.
         let s = Choices {

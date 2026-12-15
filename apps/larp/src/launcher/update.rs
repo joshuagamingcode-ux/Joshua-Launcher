@@ -41,7 +41,7 @@ impl Release {
     }
 }
 
-fn system32(exe: &str) -> PathBuf {
+pub(super) fn system32(exe: &str) -> PathBuf {
     let root = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
     root.join("System32").join(exe)
 }
@@ -104,7 +104,7 @@ pub(super) fn parse(json: &str) -> Option<Release> {
 }
 
 /// SHA-256 of `file`, lower-case hex, by `certutil -hashfile`.
-fn sha256_of(file: &Path) -> Result<String, String> {
+pub(super) fn sha256_of(file: &Path) -> Result<String, String> {
     let out = Command::new(system32("certutil.exe"))
         .arg("-hashfile")
         .arg(file)

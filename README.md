@@ -10,6 +10,11 @@ What is different in this fork:
 - **Black, white and AMD red look** in the launcher and the in-game F1/F3 overlays, inspired by
   AMD Software: Adrenalin Edition.
 - **RX 9060 XT defaults:** FSR 4 at Quality, 60 fps cap, Series X. (FSR 3.1 is still a choice.)
+- **Intel XeSS upscaling** (a fourth upscaler next to FSR 4, FSR 3.1 and DLSS; less ghosting for
+  some scenes). The launcher downloads `libxess.dll` from Intel's official GitHub release or imports
+  it from a folder such as ILION-86/OptiScaler, keeping it in `%LOCALAPPDATA%\JoshuaLauncher\xess`.
+- **Frame generation multipliers:** AMD FSR FG (2x), DLSS FG (2x/3x/4x on NVIDIA) and the layer's own
+  **MVFG at 2x to 6x** on any card.
 - **Shader cache folder picker:** Settings → Game & Cache lets you choose where translated shaders
   and compiled pipelines are stored (`LARP_CACHE_DIR`), and Clear Caches empties that folder.
   Default is `%LOCALAPPDATA%\JoshuaLauncher\cache` (apart from larp and other forks).
@@ -258,6 +263,19 @@ Measured upstream on the RX 7900 XTX (RDNA 3, no FP8): FSR Balanced, frame gener
 | **FSR 4** (AMD's 4.1.2) | 39.9 | 26.2 | 25.2 ms | −11% |
 
 - **FSR 4** looks better; on RX 7000, which have no FP8 units, it costs about 11% of your frames. On RDNA 4 (RX 9000) it uses FP8, so this fork makes it the default.
+
+### Intel XeSS and MVFG
+
+- **Intel XeSS** is a choice under **Upscaler engine** on every card. larp loads Intel's
+  `libxess.dll` in place of AMD's FidelityFX upscaler (the same path as FSR). It is not shipped in
+  this repository: the launcher's **DOWNLOAD XESS** button fetches Intel's official XeSS SDK 3.0.2
+  zip from GitHub, checks its pinned SHA-256 and extracts `libxess.dll`, `libxess_fg.dll` and
+  `libxell.dll` into `%LOCALAPPDATA%\JoshuaLauncher\xess`. **IMPORT XESS** copies them from a folder
+  you choose (such as `bin\` of the extracted SDK or an OptiScaler/ILION-86 install); you can also
+  paste the DLLs there yourself. `LARP_XESS_PATH` overrides the folder.
+- **Frame generation** offers **AMD FSR (2x)**, **DLSS FG (2x/3x/4x)** on NVIDIA and **MVFG
+  (2x–6x)** on any card. Intel XeFG on AMD needs OptiScaler/ILION separately and is not enabled from
+  the launcher.
 - **FSR 4 Lite** looks close to FSR 4 at about FSR 3's cost.
   - It's a beta by someone else ([fsr4-shader-performance-overrides](https://github.com/zgauthier2000/fsr4-shader-performance-overrides), file `fsr4.1.2-lossy-beta1`), unsigned.
   - Its picture is not exactly AMD's: thin lines can look dimmer while the camera turns, and fast cars can leave ghosts.

@@ -14,6 +14,7 @@ mod profile_dialog;
 mod setup;
 mod update;
 mod window;
+mod xess;
 
 use std::collections::BTreeMap;
 
@@ -265,6 +266,23 @@ fn default_data_dir() -> Result<PathBuf> {
     Ok(home()?.join("data"))
 }
 
+/// The folder holding `libxess.dll` (Intel XeSS): `LARP_XESS_PATH` when it
+/// has it, else the launcher's download folder
+/// (`%LOCALAPPDATA%\JoshuaLauncher\xess`), else `xess\` beside the program.
+pub(super) fn xess_folder() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(v) = std::env::var_os("LARP_XESS_PATH").filter(|v| !v.is_empty()) {
+        candidates.push(PathBuf::from(v));
+    }
+    if let Ok(h) = home() {
+        candidates.push(h.join("xess"));
+    }
+    candidates.push(here().join("xess"));
+    candidates
+        .into_iter()
+        .find(|dir| dir.join("libxess.dll").is_file())
+}
+
 /// Whether a run takes [`own_fidelityfx`]: FSR 4 chosen (not DLSS).
 fn own_fsr_wanted(c: &Choices) -> bool {
     c.fsr4 && !(c.nvidia && c.dlss)
@@ -287,11 +305,12 @@ fn job_env(
     here: &Path,
     _stamp: u64,
 ) -> Result<BTreeMap<String, (String, String)>> {
-    const PATHS: [&str; 4] = [
+    const PATHS: [&str; 5] = [
         "LARP_CACHE_DIR",
         "LARP_DATA_DIR",
         "LARP_FSR_PATH",
         "LARP_DLSS_PATH",
+        "LARP_XESS_PATH",
     ];
     let mut env = BTreeMap::new();
     for (k, v) in std::env::vars_os() {
@@ -337,6 +356,11 @@ fn job_env(
         if std::env::var_os(var).is_none() && here.join(sub).is_dir() {
             put(var, here.join(sub).to_string_lossy().into_owned());
         }
+    }
+    // Intel XeSS (libxess.dll): the folder of a complete copy, wherever it is
+    // (env, the launcher's download folder, or beside the program).
+    if let Some(xess) = xess_folder() {
+        put("LARP_XESS_PATH", xess.to_string_lossy().into_owned());
     }
     for (k, v) in c.settings(false) {
         put(&k, v);
