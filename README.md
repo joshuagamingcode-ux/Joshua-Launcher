@@ -405,13 +405,16 @@ cargo build --release -p larp
 ```
 
 While testing the same version, copy the fresh build over the installed copy (found through
-the "Joshua Launcher" shortcut, or pass `-InstallDir`) and refresh the guide with:
+the "Joshua Launcher" shortcut, or pass `-InstallDir`) and refresh the guide by double-clicking
+`scripts\deploy-local.bat`, or from PowerShell:
 
 ```powershell
 .\scripts\deploy-local.ps1 -Build
 ```
 
-It refuses to run while the launcher or the game is open (`-Stop` closes them first).
+Both accept `-Build` (compile first), `-Stop` (close the launcher/game if they are open) and
+`-InstallDir <folder>`; the `.bat` keeps the window open at the end. They refuse to run while
+the launcher or the game is open unless `-Stop` is passed.
 
 Checks: `cargo clippy --workspace --all-targets` (CI fails on correctness lints),
 `cargo test`, and `cargo xtask policy` (nothing from the game in the repository; install the
@@ -425,7 +428,7 @@ pre-commit hook with `cargo xtask install-hooks`).
 | `crates/larp-gpu/src/rv*` | The overlay: drawing, input, the drawer, larp's panels in its look |
 | `crates/larp-hle/src/rv*` | The cheats and benchmark tools |
 | `crates/larp-*` | larp's engine (loader, HLE, GPU layer, shader translator, formats, game knowledge) |
-| `scripts/` | `deploy-local.ps1`, `play.ps1`, `shader-replace.ps1`, `rx7000-settings.ps1`, `pr-check.ps1` |
+| `scripts/` | `deploy-local.bat` / `.ps1`, `play.ps1`, `shader-replace.ps1`, `rx7000-settings.ps1`, `pr-check.ps1` |
 | `docs/` | [asset policy](docs/asset-policy.md), larp's guides and the measurement notes |
 
 Changes to larp's own files are kept small, so larp's updates merge in.
