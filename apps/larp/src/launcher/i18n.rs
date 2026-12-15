@@ -232,6 +232,8 @@ const ES: &[(&str, &str)] = &[
     ("Opens the Intel XeSS folder (%LOCALAPPDATA%\\JoshuaLauncher\\xess): paste libxess.dll there by hand if you prefer.", "Abre la carpeta de Intel XeSS (%LOCALAPPDATA%\\JoshuaLauncher\\xess): pega allí libxess.dll a mano si lo prefieres."),
     ("Choose the folder with libxess.dll (for example OptiScaler or ILION-86).", "Elige la carpeta con libxess.dll (por ejemplo OptiScaler o ILION-86)."),
     ("Downloading Intel XeSS from GitHub...", "Descargando Intel XeSS de GitHub..."),
+    ("Pick the upscaler engine before launching: AMD FSR 4, FSR 3.1, NVIDIA DLSS or Intel XeSS.", "Elige el motor de escalado antes de iniciar: AMD FSR 4, FSR 3.1, NVIDIA DLSS o Intel XeSS."),
+    ("Pick frame generation before launching: Off, AMD FSR (2x), NVIDIA DLSS FG (2x-4x) or MVFG (2x-6x).", "Elige la generación de fotogramas antes de iniciar: Desactivada, AMD FSR (2x), NVIDIA DLSS FG (2x-4x) o MVFG (2x-6x)."),
     ("Ray-traced lighting", "Iluminación con trazado de rayos"),
     ("The game's own ray-traced indirect light: better lit interiors, about a third slower.", "Luz indirecta con trazado de rayos del propio juego: interiores mejor iluminados, alrededor de un tercio más lento."),
     ("Enables the title's ray-traced indirect illumination (~30% heavier GPU load).", "Activa la iluminación indirecta con trazado de rayos del juego (≈30 % más de carga en la GPU)."),

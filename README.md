@@ -11,8 +11,11 @@ What is different in this fork:
   AMD Software: Adrenalin Edition.
 - **RX 9060 XT defaults:** FSR 4 at Quality, 60 fps cap, Series X. (FSR 3.1 is still a choice.)
 - **Intel XeSS upscaling** (a fourth upscaler next to FSR 4, FSR 3.1 and DLSS; less ghosting for
-  some scenes). The launcher downloads `libxess.dll` from Intel's official GitHub release or imports
-  it from a folder such as ILION-86/OptiScaler, keeping it in `%LOCALAPPDATA%\JoshuaLauncher\xess`.
+  some scenes). Pick it before launching from the **Display & Upscaling** card on the **Play** tab
+  (`Intel XeSS` or `MVFG`/frame generator quick selectors) or in **Settings → Upscaling & Quality**.
+  The launcher downloads `libxess.dll` from Intel's official GitHub release with Windows' own WinHTTP
+  (no external `curl.exe`) and shows the download's progress, or imports it from a folder such as
+  ILION-86/OptiScaler, keeping it in `%LOCALAPPDATA%\JoshuaLauncher\xess`.
 - **Frame generation multipliers:** AMD FSR FG (2x), DLSS FG (2x/3x/4x on NVIDIA) and the layer's own
   **MVFG at 2x to 6x** on any card.
 - **Shader cache folder picker:** Settings → Game & Cache lets you choose where translated shaders

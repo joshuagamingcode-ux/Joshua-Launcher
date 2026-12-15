@@ -68,6 +68,8 @@ const XBOX_READ: u32 = WM_APP + 5;
 const XBOX_DONE: u32 = WM_APP + 6;
 /// Background Intel XeSS download & extraction finished.
 const XESS_DONE: u32 = WM_APP + 7;
+/// Background Intel XeSS download progress (w = MB done, l = MB total or 0).
+const XESS_PROGRESS: u32 = WM_APP + 8;
 static XESS_RESULT: Mutex<Option<Result<super::xess::Outcome, super::xess::Failure>>> =
     Mutex::new(None);
 
@@ -209,6 +211,8 @@ enum What {
     HomeProfileManage,
     HomeProfile,
     HomeDisplayCard,
+    HomeUpscaler,
+    HomeFramegen,
     HomeHealthCard,
     HomeStatusArea,
     HomePlay,
@@ -415,7 +419,7 @@ fn key_cell_at(s: &State, x: i32, y: i32) -> Option<usize> {
     })
 }
 
-const WIDGETS: [Widget; 75] = [
+const WIDGETS: [Widget; 77] = [
     // --- Global top bar (46px high, sharp hairline-separated cells) ---
     Widget {
         what: What::TabPlay,
@@ -496,7 +500,23 @@ const WIDGETS: [Widget; 75] = [
         kind: Kind::HomeCard,
         label: "Display & Upscaling",
         help: "Click to configure resolution, ultrawide, upscaling, frame generation, and frame cap.",
-        at: [336, 478, 346, 94],
+        at: [336, 478, 346, 58],
+    },
+    Widget {
+        what: What::HomeUpscaler,
+        scope: Scope::Tab(Tab::Play),
+        kind: Kind::CompactDropdown,
+        label: "Upscaler engine",
+        help: "Pick the upscaler engine before launching: AMD FSR 4, FSR 3.1, NVIDIA DLSS or Intel XeSS.",
+        at: [358, 537, 146, 28],
+    },
+    Widget {
+        what: What::HomeFramegen,
+        scope: Scope::Tab(Tab::Play),
+        kind: Kind::CompactDropdown,
+        label: "Frame generation",
+        help: "Pick frame generation before launching: Off, AMD FSR (2x), NVIDIA DLSS FG (2x-4x) or MVFG (2x-6x).",
+        at: [510, 537, 150, 28],
     },
     Widget {
         what: What::HomeHealthCard,
@@ -1256,6 +1276,20 @@ fn values(what: What, c: &Choices) -> (Vec<String>, usize) {
 }
 
 fn values_for(what: What, c: &Choices, save_profiles: &[ProfileInfo]) -> (Vec<String>, usize) {
+    // The Play hub's quick selectors answer with the same lists as Settings
+    // (frame generation adds Off first).
+    match what {
+        What::HomeUpscaler => return values_for(What::FsrVersion, c, save_profiles),
+        What::HomeFramegen => {
+            let (items, at) = values_for(What::FramegenVersion, c, save_profiles);
+            let mut all = Vec::with_capacity(items.len() + 1);
+            all.push("Off".to_owned());
+            all.extend(items);
+            let selected = if c.framegen { at + 1 } else { 0 };
+            return (all, selected);
+        }
+        _ => {}
+    }
     let fixed = |names: &[&str], at: usize| (names.iter().map(|n| (*n).to_owned()).collect(), at);
     match what {
         What::ControlsMode => fixed(&CONTROLS_MODES.map(|(_, name)| name), c.controls_mode.min(CONTROLS_MODES.len() - 1)),
@@ -1464,6 +1498,19 @@ fn choose(what: What, at: usize, c: &mut Choices) {
 
 fn choose_for(what: What, at: usize, c: &mut Choices, save_profiles: &[ProfileInfo]) {
     match what {
+        What::HomeUpscaler => return choose_for(What::FsrVersion, at, c, save_profiles),
+        What::HomeFramegen => {
+            if at == 0 {
+                c.framegen = false;
+            } else {
+                c.framegen = true;
+                choose_for(What::FramegenVersion, at - 1, c, save_profiles);
+            }
+            return;
+        }
+        _ => {}
+    }
+    match what {
         What::ControlsMode => c.controls_mode = at.min(CONTROLS_MODES.len() - 1),
         What::MouseSens => {
             // (Past the list: the custom value, kept as it is.)
@@ -1570,7 +1617,7 @@ fn is_play(what: What) -> bool {
 
 fn usable(what: What, c: &Choices, cache: CacheHealth, has_progress: bool) -> bool {
     match what {
-        What::FsrVersion | What::Framegen => c.fsr != 0,
+        What::FsrVersion | What::Framegen | What::HomeUpscaler | What::HomeFramegen => c.fsr != 0,
         What::FramegenVersion => c.fsr != 0 && c.framegen,
         What::HwRt => c.ray_tracing,
         What::Threads => c.fast,
@@ -2559,66 +2606,11 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
             LINE,
         );
 
-        let fsr_on = s.choices.fsr != 0;
-        let up_line = if s.choices.series_s && !fsr_on {
-            i18n::tr("Xbox Series S mode").to_owned()
-        } else if !fsr_on {
-            i18n::tr("Native / Game Upscaler").to_owned()
-        } else {
-            let eng = if s.choices.nvidia && s.choices.dlss {
-                "DLSS"
-            } else if s.choices.xess {
-                "Intel XeSS"
-            } else if s.choices.fsr4 {
-                // A FidelityFX build of the user's own (FSR 4 Lite) in the game's folder.
-                let own = Path::new(&s.choices.exe).parent().and_then(super::own_fidelityfx).is_some();
-                if own { i18n::tr("FSR 4 (own build)") } else { "FSR 4" }
-            } else {
-                "FSR 3.1"
-            };
-            let tier = match s.choices.fsr {
-                1 => "Quality",
-                2 => "Balanced",
-                3 => "Performance",
-                4 => "Ultra Performance",
-                5 => "Native",
-                _ => "Performance",
-            };
-            let fg = if s.choices.framegen {
-                if (2..=6).contains(&s.choices.mfg) {
-                    format!(" \u{00b7} MVFG {}x", s.choices.mfg)
-                } else {
-                    match s.choices.dlss_fg {
-                        2..=4 if s.choices.nvidia => {
-                            if i18n::spanish() {
-                                format!(" \u{00b7} GF {}x", s.choices.dlss_fg)
-                            } else {
-                                format!(" \u{00b7} FG {}x", s.choices.dlss_fg)
-                            }
-                        }
-                        _ => {
-                            if i18n::spanish() {
-                                " \u{00b7} FSR GF 2x".into()
-                            } else {
-                                " \u{00b7} FSR FG 2x".into()
-                            }
-                        }
-                    }
-                }
-            } else {
-                String::new()
-            };
-            // (No ray-tracing mark: the launcher has no say over it on larp.)
-            format!("{eng} {}{fg}", i18n::tr(tier))
-        };
-        c.text(
-            &up_line,
-            [w.at[0] + 22, w.at[1] + 61, w.at[2] - 44, 18],
-            11,
-            400,
-            DIM,
-            LINE,
-        );
+        // Quick selectors right on Play: the upscaler engine (FSR 4 / 3.1,
+        // NVIDIA DLSS or Intel XeSS) and frame generation, chosen before
+        // launching.
+        draw_home_quick_dropdown(c, s, What::HomeUpscaler);
+        draw_home_quick_dropdown(c, s, What::HomeFramegen);
     }
     c.line_argb(682, strip_y, 682, DOCK_Y, 1.0, HAIRLINE_ARGB);
 
@@ -4072,6 +4064,54 @@ fn draw_bottom_dock(c: &Canvas, s: &State) {
     }
 }
 
+/// A compact dropdown on the Play hub's Display & Upscaling card (same look
+/// as the save profile selector): the chosen value and a chevron.
+fn draw_home_quick_dropdown(c: &Canvas, s: &State, what: What) {
+    let Some((n, w)) = WIDGETS.iter().enumerate().find(|(_, w)| w.what == what) else {
+        return;
+    };
+    let open = s.open_dropdown.as_ref().is_some_and(|d| d.what == what);
+    let hot = s.hot == Some(n) || open;
+    let enabled = usable(what, &s.choices, s.cache, s.progress.is_some());
+    let fill = if hot && enabled {
+        PANEL_HOVER_ARGB
+    } else {
+        INPUT_BG_ARGB
+    };
+    let border = if open {
+        0xff00_0000 | ACCENT
+    } else if hot && enabled {
+        BORDER_HOT_ARGB
+    } else {
+        BORDER_CRISP_ARGB
+    };
+    c.slate_panel(w.at, fill, border);
+    let (all, at) = values_for(what, &s.choices, &s.profiles);
+    let label = all.get(at).map_or("", String::as_str);
+    c.text(
+        label,
+        [w.at[0] + 10, w.at[1], w.at[2] - 30, w.at[3]],
+        11,
+        600,
+        if enabled { INK } else { FAINT },
+        LINE,
+    );
+    c.text(
+        if open { "\u{25b4}" } else { "\u{25be}" },
+        [w.at[0] + w.at[2] - 22, w.at[1], 16, w.at[3]],
+        10,
+        700,
+        if open {
+            ACCENT
+        } else if enabled {
+            DIM
+        } else {
+            FAINT
+        },
+        LINE | DT_CENTER,
+    );
+}
+
 fn draw_dropdown_popup(c: &Canvas, d: &OpenDropdown) {
     // Crisp Tactical Slate dropdown menu with subtle drop shadow & 1px red border.
     let shadow = [
@@ -4571,7 +4611,17 @@ fn start_xess_download(window: HWND) {
     status(window, "Downloading Intel XeSS from GitHub...");
     let hwnd = window as usize;
     std::thread::spawn(move || {
-        let res = super::xess::download();
+        let mut last_mb = usize::MAX;
+        let res = super::xess::download(|done, total| {
+            let mb = done / (1024 * 1024);
+            if mb == last_mb {
+                return;
+            }
+            last_mb = mb;
+            let total_mb = total.map_or(0, |t| t / (1024 * 1024));
+            // SAFETY: posts a progress note back to our launcher window.
+            unsafe { PostMessageW(hwnd as HWND, XESS_PROGRESS, mb, total_mb as isize) };
+        });
         *XESS_RESULT.lock().unwrap_or_else(|e| e.into_inner()) = Some(res);
         // SAFETY: posts completion back to our launcher window.
         unsafe { PostMessageW(hwnd as HWND, XESS_DONE, 0, 0) };
@@ -4881,6 +4931,8 @@ fn apply_dropdown_choice(window: HWND, what: What, idx: usize) {
                 i18n::tr("Active save profile"),
                 i18n::tr(&active)
             );
+            Some(s.choices.clone())
+        } else if matches!(what, What::HomeUpscaler | What::HomeFramegen) {
             Some(s.choices.clone())
         } else {
             None
@@ -6266,6 +6318,22 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
             }
             0
         }
+        XESS_PROGRESS => {
+            let (mb, total) = (w, l);
+            let text = if i18n::spanish() {
+                if total > 0 {
+                    format!("Descargando Intel XeSS de GitHub... {mb} MB de {total} MB")
+                } else {
+                    format!("Descargando Intel XeSS de GitHub... {mb} MB")
+                }
+            } else if total > 0 {
+                format!("Downloading Intel XeSS from GitHub... {mb} MB of {total} MB")
+            } else {
+                format!("Downloading Intel XeSS from GitHub... {mb} MB")
+            };
+            status(window, &text);
+            0
+        }
         XESS_DONE => {
             BUSY.store(false, Ordering::Release);
             if let Some(result) = XESS_RESULT
@@ -6805,6 +6873,24 @@ mod tests {
         choose(What::FsrVersion, 3, &mut xs);
         assert!(xs.xess && !xs.dlss);
         assert_eq!(values(What::FsrVersion, &xs).1, 3);
+        // The Play hub's quick selectors use the same lists; frame generation
+        // has Off first.
+        let mut quick = amd.clone();
+        let (names, at) = values(What::HomeUpscaler, &quick);
+        assert_eq!(names, vec!["FSR 4", "FSR 3.1", "Intel XeSS"]);
+        assert_eq!(at, 0);
+        choose(What::HomeUpscaler, 2, &mut quick);
+        assert!(quick.xess);
+        assert_eq!(values(What::HomeUpscaler, &quick).1, 2);
+        let (names, at) = values(What::HomeFramegen, &quick);
+        assert_eq!(names[0], "Off");
+        assert_eq!(at, 0);
+        let mfg_at = names.iter().position(|n| n == "MVFG (4x)").unwrap();
+        choose(What::HomeFramegen, mfg_at, &mut quick);
+        assert!(quick.framegen && quick.mfg == 4);
+        assert_eq!(values(What::HomeFramegen, &quick).1, mfg_at);
+        choose(What::HomeFramegen, 0, &mut quick);
+        assert!(!quick.framegen);
         // Ultra Performance tier renders at 1/3 scale.
         assert_eq!(upscaler_render_size(4, (3840, 2160)), Some((1280, 720)));
         assert_eq!(upscaler_render_size(4, (5120, 2160)), Some((1706, 720)));
