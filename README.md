@@ -16,8 +16,9 @@ What is different in this fork:
   The launcher downloads `libxess.dll` from Intel's official GitHub release with Windows' own WinHTTP
   (no external `curl.exe`) and shows the download's progress, or imports it from a folder such as
   ILION-86/OptiScaler, keeping it in `%LOCALAPPDATA%\JoshuaLauncher\xess`.
-- **Frame generation multipliers:** AMD FSR FG (2x), DLSS FG (2x/3x/4x on NVIDIA) and the layer's own
-  **MVFG at 2x to 6x** on any card.
+- **Frame generation multipliers:** AMD FSR FG (2x), DLSS FG (2x/3x/4x on NVIDIA), the layer's own
+  **MVFG at 2x to 6x** on any card, and native **Intel XeFG (2x)** on any card (its own swap chain;
+  read at each start).
 - **Shader cache folder picker:** Settings → Game & Cache lets you choose where translated shaders
   and compiled pipelines are stored (`LARP_CACHE_DIR`), and Clear Caches empties that folder.
   Default is `%LOCALAPPDATA%\JoshuaLauncher\cache` (apart from larp and other forks).
@@ -276,9 +277,12 @@ Measured upstream on the RX 7900 XTX (RDNA 3, no FP8): FSR Balanced, frame gener
   `libxell.dll` into `%LOCALAPPDATA%\JoshuaLauncher\xess`. **IMPORT XESS** copies them from a folder
   you choose (such as `bin\` of the extracted SDK or an OptiScaler/ILION-86 install); you can also
   paste the DLLs there yourself. `LARP_XESS_PATH` overrides the folder.
-- **Frame generation** offers **AMD FSR (2x)**, **DLSS FG (2x/3x/4x)** on NVIDIA and **MVFG
-  (2x–6x)** on any card. Intel XeFG on AMD needs OptiScaler/ILION separately and is not enabled from
-  the launcher.
+- **Frame generation** offers **AMD FSR (2x)**, **DLSS FG (2x/3x/4x)** on NVIDIA, **MVFG (2x–6x)** on
+  any card and **Intel XeFG (2x)** on any card, picked before launching (Play tab or *Settings →
+  Upscaling & Quality*). XeFG is `libxess_fg.dll` + `libxell.dll` ported from
+  [MrEikka/jaxe](https://github.com/MrEikka/jaxe) (GPL-3.0) via larp-amd: it builds its own swap
+  chain and presents through it, so the choice is read when the game starts. On Radeon and GeForce,
+  Intel's runtime offers 2x; Arc cards can offer more.
 - **FSR 4 Lite** looks close to FSR 4 at about FSR 3's cost.
   - It's a beta by someone else ([fsr4-shader-performance-overrides](https://github.com/zgauthier2000/fsr4-shader-performance-overrides), file `fsr4.1.2-lossy-beta1`), unsigned.
   - Its picture is not exactly AMD's: thin lines can look dimmer while the camera turns, and fast cars can leave ghosts.

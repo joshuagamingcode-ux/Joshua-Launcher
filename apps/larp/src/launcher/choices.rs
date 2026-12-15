@@ -51,6 +51,10 @@ pub(super) struct Choices {
     pub dlss_fg: u8,
     /// The layer's own frame generation (MVFG) multiplier: `0` off, `2..=6` = MVFG 2x..6x.
     pub mfg: u8,
+    /// Intel XeSS frame generation (XeFG) was picked: `LARP_FRAME_GENERATOR=xess`
+    /// at 2x (or more where the card offers it). It builds its own swap chain,
+    /// so the choice is read at the start of each run.
+    pub xess_fg: bool,
     /// Milliseconds, as `VICTORY_FRAME_INTERVAL_MS` takes them.
     pub cap: String,
     /// Output resolution (`""` = stock 4K, `"native"` = primary monitor, or `"WxH"`).
@@ -195,6 +199,7 @@ impl Default for Choices {
             framegen_3: false,
             dlss_fg: 0,
             mfg: 0,
+            xess_fg: false,
             // 60: a 30 cap holds back cards that run above it (v3.6 measured
             // 34-39 fps uncapped on an RX 7900 XTX at 1440p to 4K).
             cap: CAPS[2].0.into(),
@@ -294,6 +299,7 @@ impl Choices {
             self.framegen_3 = true;
             self.dlss_fg = 2;
             self.mfg = 0;
+            self.xess_fg = false;
             self.inplace = 0;
         } else {
             self.nvidia = false;
@@ -306,6 +312,7 @@ impl Choices {
             self.framegen_3 = false;
             self.dlss_fg = 0;
             self.mfg = 0;
+            self.xess_fg = false;
             self.inplace = 1;
         }
     }
@@ -375,6 +382,7 @@ impl Choices {
         if let Some(v) = own.get("mfg").and_then(|v| v.parse::<u8>().ok()) {
             c.mfg = if (2..=6).contains(&v) { v } else { 0 };
         }
+        c.xess_fg = on("xess_fg", false);
         c.output = own.get("output").cloned().unwrap_or_default();
         c.ultrawide = on("ultrawide", c.ultrawide);
         c.series_s = on("series_s", c.series_s);
@@ -517,6 +525,7 @@ impl Choices {
             Some("off") => {
                 self.framegen = false;
                 self.mfg = 0;
+                self.xess_fg = false;
             }
             Some(times @ ("2x" | "3x" | "4x" | "5x" | "6x")) => {
                 self.framegen = true;
@@ -530,18 +539,26 @@ impl Choices {
             _ => {}
         }
         // Whose frame generation (the launcher offers DLSS's on NVIDIA cards,
-        // FSR's and the layer's own MVFG up to 6x on any card).
+        // FSR's, the layer's own MVFG up to 6x on any card, or Intel's XeFG).
         match set("frame_generator") {
             Some("mvfg") => {
                 self.mfg = multiplier();
+                self.dlss_fg = 0;
+                self.xess_fg = false;
+            }
+            Some("xess") => {
+                self.xess_fg = true;
+                self.mfg = 0;
                 self.dlss_fg = 0;
             }
             Some("fsr") => {
                 self.mfg = 0;
                 self.dlss_fg = 0;
+                self.xess_fg = false;
             }
             Some("dlss") if self.nvidia => {
                 self.mfg = 0;
+                self.xess_fg = false;
                 if self.dlss_fg < 2 {
                     self.dlss_fg = multiplier().min(4);
                 }
@@ -575,6 +592,7 @@ impl Choices {
             ("framegen_3", bit(self.framegen_3)),
             ("dlss_fg", dlss_fg.as_str()),
             ("mfg", mfg.as_str()),
+            ("xess_fg", bit(self.xess_fg)),
             ("output", self.output.as_str()),
             ("ultrawide", bit(self.ultrawide)),
             ("series_s", bit(self.series_s)),
@@ -657,12 +675,16 @@ impl Choices {
                 set("LARP_FSR_VERSION", if self.fsr4 { "4" } else { "3" });
             }
         }
-        // Frame generation needs an upscaler: DLSS's at 2x to 4x on NVIDIA
+        // Frame generation needs an upscaler: Intel's XeFG (its own swap chain,
+        // 2x or more where the card offers it), DLSS's at 2x to 4x on NVIDIA
         // cards, the layer's own MVFG at 2x to 6x on any card, or FSR's (2x).
         let dlss_fg = self.nvidia && self.dlss_fg >= 2;
         let mfg = self.mfg;
         if upscaling && self.framegen {
-            if (2..=6).contains(&mfg) {
+            if self.xess_fg {
+                set("LARP_FRAME_GENERATION", "2");
+                set("LARP_FRAME_GENERATOR", "xess");
+            } else if (2..=6).contains(&mfg) {
                 set("LARP_FRAME_GENERATION", &mfg.to_string());
                 set("LARP_FRAME_GENERATOR", "mvfg");
             } else {
@@ -825,6 +847,7 @@ mod tests {
             framegen_3: true,
             dlss_fg: 3,
             mfg: 0,
+            xess_fg: false,
             cap: "16.667".into(),
             output: "3440x1440".into(),
             ultrawide: true,
@@ -1014,6 +1037,31 @@ mod tests {
             ("xess", "4", "mvfg")
         );
         assert!(!s.contains_key("LARP_FSR_VERSION"));
+
+        // Intel XeFG at 2x, kept by the launcher's file, and the game's menus
+        // clearing it or naming it again.
+        let xg = Choices {
+            framegen: true,
+            xess_fg: true,
+            ..amd.clone()
+        };
+        let s = xg.settings(false);
+        assert_eq!(
+            (
+                s["LARP_FRAME_GENERATION"].as_str(),
+                s["LARP_FRAME_GENERATOR"].as_str()
+            ),
+            ("2", "xess")
+        );
+        let back = Choices::read(&xg.own(), &xg.menu(""));
+        assert!(back.xess_fg && back.framegen);
+        let mut back = back;
+        back.take_game_settings("frame_generation = 2x\nframe_generator = fsr\n");
+        assert!(!back.xess_fg && back.mfg == 0 && back.dlss_fg == 0);
+        back.take_game_settings("frame_generation = 2x\nframe_generator = xess\n");
+        assert!(back.xess_fg && back.mfg == 0 && back.dlss_fg == 0);
+        back.take_game_settings("frame_generation = off\n");
+        assert!(!back.xess_fg && !back.framegen);
 
         // Frame generation needs the upscaler.
         let s = Choices {
