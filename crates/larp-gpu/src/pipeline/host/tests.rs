@@ -138,3 +138,48 @@ fn without_a_geometry_stage_a_refusal_is_not_retried() {
     let (made, ..) = run(false, &[Outcome::PassedOver]);
     assert!(matches!(made, Fallback::PassedOver), "{made:?}");
 }
+
+#[test]
+fn scale_depth_bias_scales_only_the_16_bit_stand_in() {
+    assert_eq!(super::scale_depth_bias(10, true), 2560);
+    assert_eq!(super::scale_depth_bias(-10, true), -2560);
+    assert_eq!(super::scale_depth_bias(0, true), 0);
+    assert_eq!(super::scale_depth_bias(i32::MAX, true), i32::MAX);
+    assert_eq!(super::scale_depth_bias(i32::MIN, true), i32::MIN);
+    assert_eq!(super::scale_depth_bias(10, false), 10);
+    assert_eq!(super::scale_depth_bias(-10, false), -10);
+}
+
+#[test]
+fn d16_depth_format_scales_the_host_bias_and_keys_the_state() {
+    let feed = |state: &mut GraphicsState, kind: u32, value: u32| unsafe {
+        let mut buf = [0u8; 8];
+        buf[..4].copy_from_slice(&kind.to_le_bytes());
+        buf[4..].copy_from_slice(&value.to_le_bytes());
+        state.read(kind, buf.as_ptr())
+    };
+    let mut state = GraphicsState::default();
+    state.rasterizer.DepthBias = 10;
+    state.rasterizer.SlopeScaledDepthBias = 1.5;
+    state.rasterizer.DepthBiasClamp = 0.25;
+    assert!(feed(&mut state, 16, 45));
+    assert!(!state.dsv_was_d16);
+    assert_eq!(state.host_rasterizer().DepthBias, 10);
+    let d24 = state.describe();
+
+    for f in [118u32, 119, 120] {
+        assert!(feed(&mut state, 16, f));
+        assert!(state.dsv_was_d16, "format {f}");
+        assert_eq!(state.depth_format.0 as u32, crate::resource::pc_format(f));
+        let r = state.host_rasterizer();
+        assert_eq!(r.DepthBias, 2560);
+        assert_eq!(r.SlopeScaledDepthBias, 1.5);
+        assert_eq!(r.DepthBiasClamp, 0.25);
+        assert!(state.describe().ends_with(" d16"));
+        assert_ne!(state.describe(), d24);
+    }
+    // Back to a 24-bit format: the flag clears and the key is as before.
+    assert!(feed(&mut state, 16, 45));
+    assert!(!state.dsv_was_d16);
+    assert_eq!(state.describe(), d24);
+}
