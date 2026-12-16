@@ -236,6 +236,13 @@ pub fn join_edges() -> bool {
     *ON.get_or_init(|| windows_switch("LARP_JOIN_EDGES"))
 }
 
+/// Whether [`bitcode::opt`] rewrites branches that consume `xor i1 c, true`
+/// to branch on `c` with the destinations exchanged (`LARP_AMD_PLAIN_BRANCHES`,
+/// `0`/`off` turns it off): on for AMD hosts only. Part of the shader cache key.
+pub fn amd_plain_branches_enabled() -> bool {
+    bitcode::opt::plain_branches_on(lower::host_is_amd())
+}
+
 /// The clean-up passes that run over a translated program before it is
 /// written (`bitcode::opt`): a set of that module's pass bits. Every pass
 /// is exact, so the switch is for telling a translator fault from a

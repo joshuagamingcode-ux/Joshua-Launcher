@@ -84,6 +84,7 @@ fn build() -> &'static [u8; 32] {
             u8::from(larp_shader::emit::loop_exit()),
             u8::from(larp_shader::emit::join_edges()),
             u8::from(larp_shader::emit::cmp_sampler_fix_enabled()),
+            u8::from(larp_shader::emit::amd_plain_branches_enabled()),
         ]);
         hash.update(&larp_shader::emit::host_float_bits().to_le_bytes());
         // So are the switches a translation reads: without them here a

@@ -54,6 +54,7 @@ Notices are also kept in the files named.
 | ReVictory-RDNA3's launcher, overlay, cheats and tools (its contributors) | GPL-3.0-or-later | `apps/larp/src/launcher*`, `support/`, `crates/larp-gpu/src/rv*`, `crates/larp-hle/src/rv*` |
 | [iceboerg00/larp-amd](https://github.com/iceboerg00/larp-amd) via VIctory Bogdy 2.4.0: comparison-sampler reduction fix (`LARP_CMP_SAMPLER_FIX`) | GPL-3.0-or-later | `crates/larp-shader/src/emit/mod.rs`, `crates/larp-gpu/src/shader_cache.rs` |
 | larp-amd lineage via VIctory Bogdy 2.4.0: 16-bit depth bias scaling for the 24-bit host stand-in (`LARP_D16_BIAS`) | GPL-3.0-or-later | `crates/larp-gpu/src/pipeline/host.rs` |
+| iceboerg00/bogdy-amd 5414ec2 and LeagueRaINi's bogdy-amd #1026, via VIctory Bogdy 2.4.0: branch on plain conditions for the shadow classifier (`LARP_AMD_PLAIN_BRANCHES`) | GPL-3.0-or-later | `crates/larp-shader/src/emit/bitcode/opt.rs`, `crates/larp-shader/src/lib.rs`, `crates/larp-gpu/src/shader_cache.rs` |
 
 ## Libraries
 

@@ -71,6 +71,27 @@ pub const MODULE: u32 = DEAD | FOLD | REUSE | FACTS | LOADS | FIXED;
 /// Every pass.
 pub const ALL: u32 = MODULE | FIRST;
 
+/// Driver workarounds for specific Radeon programs, adapted from
+/// iceboerg00/bogdy-amd 5414ec2 and LeagueRaINi's bogdy-amd #1026, via
+/// upstream 6b35050 and 1d86ea3 and VIctory Bogdy 2.4.0
+/// (`crates/bogdy-shader/src/emit/bitcode/opt/amd_branches.rs`). Other
+/// programs (and other hosts) keep their usual control flow.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum AmdBranches {
+    Off,
+    Classifier,
+}
+
+impl AmdBranches {
+    pub(super) fn for_shader(amd: bool, hash: u64) -> Self {
+        match (amd, hash) {
+            // The shadow classifier.
+            (true, 0x9991_e29f_eaa2_6e3e) => Self::Classifier,
+            _ => Self::Off,
+        }
+    }
+}
+
 /// [`Module::heap_index_kinds`]: the index of a heap handle that is not marked non-uniform.
 const UNIFORM_INDEX: u8 = 1;
 /// [`Module::heap_index_kinds`]: the index of a heap handle marked non-uniform.
@@ -462,6 +483,12 @@ pub(super) fn effect(f: &Func) -> Effect {
 impl Module {
     /// Runs the clean-up passes named in `passes` ([`ALL`]: every one).
     pub(crate) fn optimise(&mut self, passes: u32) {
+        let amd = crate::emit::lower::host_is_amd();
+        let branches = AmdBranches::for_shader(amd, crate::emit::by_hash::current_hash());
+        self.optimise_with_branches(passes, branches, amd);
+    }
+
+    pub(super) fn optimise_with_branches(&mut self, passes: u32, branches: AmdBranches, amd: bool) {
         if passes & (FOLD | REUSE | FACTS | LOADS | FIXED) != 0 {
             // Values merged in one round can make two joins the same in
             // the next (a loop's registers that only go round), and a
@@ -473,6 +500,9 @@ impl Module {
                 let mut changed = self.merge(passes);
                 if passes & FOLD != 0 {
                     changed |= self.prune();
+                    if branches == AmdBranches::Classifier || plain_branches_on(amd) {
+                        changed |= self.branch_on_plain_conditions();
+                    }
                 }
                 if !changed {
                     break;
@@ -482,6 +512,43 @@ impl Module {
         if passes & DEAD != 0 {
             self.drop_dead();
         }
+    }
+
+    /// The operand of `v` when `v` is `xor i1 x, true` (either side).
+    fn bool_not(&self, v: V) -> Option<V> {
+        let V::Inst(xi) = v else { return None };
+        let Op::Bin(Bin::Xor, x, y) = self.insts[xi as usize].op else {
+            return None;
+        };
+        if self.int_k(y) == Some((1, 1)) {
+            Some(x)
+        } else if self.int_k(x) == Some((1, 1)) {
+            Some(y)
+        } else {
+            None
+        }
+    }
+
+    /// The shadow classifier loses direct light on an RX 7800 XT when a
+    /// branch consumes `xor i1 c, true`. Keep the edges and phi predecessors
+    /// identical by exchanging the destinations once per negation.
+    pub(super) fn branch_on_plain_conditions(&mut self) -> bool {
+        let mut changed = false;
+        for b in 0..self.blocks.len() {
+            let Some(Term::CondBr(mut c, mut t, mut f)) = self.blocks[b].term else {
+                continue;
+            };
+            if t == f {
+                continue;
+            }
+            while let Some(inner) = self.bool_not(c) {
+                c = inner;
+                std::mem::swap(&mut t, &mut f);
+                changed = true;
+            }
+            self.blocks[b].term = Some(Term::CondBr(c, t, f));
+        }
+        changed
     }
 
     /// Per function: what a call of it does.
@@ -1969,11 +2036,92 @@ impl Module {
     }
 }
 
+/// Whether branches on negated conditions are rewritten (`LARP_AMD_PLAIN_BRANCHES`,
+/// `0`/`off` turns it off; AMD hosts only). Ported from VIctory Bogdy 2.4.0.
+pub(crate) fn plain_branches_on(amd: bool) -> bool {
+    static ASKED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    amd && *ASKED.get_or_init(|| {
+        !matches!(
+            std::env::var("LARP_AMD_PLAIN_BRANCHES").as_deref().map(str::trim),
+            Ok("0" | "off")
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
 
     use super::*;
+
+    #[test]
+    fn plain_branch_workarounds_are_scoped_to_the_vendor_and_program() {
+        assert_eq!(
+            AmdBranches::for_shader(true, 0x9991_e29f_eaa2_6e3e),
+            AmdBranches::Classifier
+        );
+        for hash in [0xdd24_ff46_af3a_e6ee, 0x6735_3810_417f_6c19, 0] {
+            assert_eq!(AmdBranches::for_shader(true, hash), AmdBranches::Off);
+        }
+        assert_eq!(
+            AmdBranches::for_shader(false, 0x9991_e29f_eaa2_6e3e),
+            AmdBranches::Off
+        );
+    }
+
+    #[test]
+    fn classifier_exchanges_targets_and_preserves_the_loop_phi() {
+        let mut m = Module::default();
+        let [entry, head, end] = [(); 3].map(|_| m.new_block());
+        let i1 = m.int(1);
+        let cond = m.phi(head, i1);
+        let yes = m.bool(true);
+        m.terminate(entry, Term::Br(head));
+        let not = m.bin(head, Bin::Xor, yes, cond);
+        m.set_phi(cond, vec![(yes, entry), (not, head)]);
+        m.terminate(head, Term::CondBr(not, head, end));
+        m.terminate(end, Term::Ret);
+        assert!(m.branch_on_plain_conditions());
+        assert!(
+            matches!(m.blocks[head].term, Some(Term::CondBr(c, t, f)) if (c, t, f) == (cond, end, head))
+        );
+        assert!(!m.branch_on_plain_conditions());
+        let V::Inst(p) = cond else { unreachable!() };
+        assert!(
+            matches!(&m.insts[p as usize].op, Op::Phi(inc) if inc.as_slice() == [(yes, entry), (not, head)])
+        );
+    }
+
+    #[test]
+    fn double_negated_branch_keeps_its_sides() {
+        let mut m = Module::default();
+        let [entry, end] = [(); 2].map(|_| m.new_block());
+        let yes = m.bool(true);
+        let zero = m.i32(0);
+        let cond = m.cmp(entry, pred::EQ, zero, zero);
+        let once = m.bin(entry, Bin::Xor, yes, cond);
+        let twice = m.bin(entry, Bin::Xor, once, yes);
+        m.terminate(entry, Term::CondBr(twice, entry, end));
+        m.terminate(end, Term::Ret);
+        assert!(m.branch_on_plain_conditions());
+        assert!(
+            matches!(m.blocks[entry].term, Some(Term::CondBr(c, t, f)) if (c, t, f) == (cond, entry, end))
+        );
+        assert!(!m.branch_on_plain_conditions());
+        assert!(matches!(m.blocks[end].term, Some(Term::Ret)));
+    }
+
+    #[test]
+    fn a_branch_on_a_plain_condition_is_left_alone() {
+        let mut m = Module::default();
+        let [entry, end] = [(); 2].map(|_| m.new_block());
+        let (one, two) = (m.i32(1), m.i32(2));
+        let cond = m.cmp(entry, pred::NE, one, two);
+        m.terminate(entry, Term::CondBr(cond, end, entry));
+        m.terminate(end, Term::Ret);
+        assert!(!m.branch_on_plain_conditions());
+        assert!(matches!(m.blocks[entry].term, Some(Term::CondBr(c, t, f)) if (c, t, f) == (cond, end, entry)));
+    }
 
     #[derive(Debug, Clone, PartialEq, Eq, Hash)]
     enum RefKey {
