@@ -2356,6 +2356,11 @@ pub fn set_host_nvidia(on: bool) {
     HOST_NVIDIA.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Whether [`set_host_nvidia`] said the host GPU is NVIDIA.
+pub(super) fn host_nvidia() -> bool {
+    HOST_NVIDIA.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// How `v_mul_legacy_f32` and its kin (`v_mac_legacy_f32`, `v_mad_legacy_f32`) are
 /// written (`LARP_LEGACY_MUL`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

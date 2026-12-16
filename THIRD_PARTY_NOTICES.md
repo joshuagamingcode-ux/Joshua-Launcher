@@ -52,6 +52,7 @@ Notices are also kept in the files named.
 | AMD addrlib (Mesa `src/amd/addrlib`) | MIT, © Advanced Micro Devices, Inc. | `crates/larp-formats/src/texture.rs` |
 | Mesa `src/amd/compiler/aco_opcodes.py` (opcode names) | MIT, © 2018 Valve Corporation | `crates/larp-shader/src/gfx10/opcodes.rs` |
 | ReVictory-RDNA3's launcher, overlay, cheats and tools (its contributors) | GPL-3.0-or-later | `apps/larp/src/launcher*`, `support/`, `crates/larp-gpu/src/rv*`, `crates/larp-hle/src/rv*` |
+| [iceboerg00/larp-amd](https://github.com/iceboerg00/larp-amd) via VIctory Bogdy 2.4.0: comparison-sampler reduction fix (`LARP_CMP_SAMPLER_FIX`) | GPL-3.0-or-later | `crates/larp-shader/src/emit/mod.rs`, `crates/larp-gpu/src/shader_cache.rs` |
 
 ## Libraries
 

@@ -1325,7 +1325,11 @@ fn emit_program(
             .map(|(n, &w)| {
                 let mut s = StaticSampler::from_words(w);
                 if l.cmp_samplers >> n & 1 != 0 {
-                    s.filter |= 0x80;
+                    // Comparison replaces the reduction: a minimum
+                    // (0x100) sampler must not become maximum (0x180).
+                    // Ported from iceboerg00/larp-amd via VIctory Bogdy
+                    // 2.4.0 (`crates/bogdy-shader/src/emit/mod.rs`).
+                    s.filter = comparison_filter(s.filter, cmp_sampler_fix_enabled());
                 }
                 s
             })
@@ -1487,8 +1491,44 @@ fn signature(part: &[u8]) -> Result<Vec<container::SigElement>, ShaderError> {
     Ok(out)
 }
 
+/// `LARP_CMP_SAMPLER_FIX` (on by default except on an NVIDIA host, as in
+/// larp-amd): a static sampler a program compares with gets the comparison
+/// reduction in place of its own (`(filter & !0x180) | 0x80`); off, the
+/// comparison bit is ORed in as before, which turns a minimum (0x100)
+/// sampler into a maximum one (0x180). `0` turns it off, `1` on.
+/// Ported from iceboerg00/larp-amd via VIctory Bogdy 2.4.0.
+pub fn cmp_sampler_fix_enabled() -> bool {
+    static ASKED: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
+    let asked = *ASKED.get_or_init(|| match std::env::var("LARP_CMP_SAMPLER_FIX").ok().as_deref().map(str::trim) {
+        Some("0") => Some(false),
+        Some("1") => Some(true),
+        _ => None,
+    });
+    asked.unwrap_or_else(|| !lower::host_nvidia())
+}
+
+/// A static sampler's filter with the comparison reduction (`fixed`: the
+/// reduction it had cleared first).
+fn comparison_filter(filter: u32, fixed: bool) -> u32 {
+    if fixed {
+        (filter & !0x180) | 0x80
+    } else {
+        filter | 0x80
+    }
+}
+
 #[cfg(test)]
 mod no_live_quads_tests {
+    use super::comparison_filter;
+
+    #[test]
+    fn comparison_filter_replaces_the_reduction_only_when_fixed() {
+        // Minimum reduction (0x100) of a linear filter (0x15).
+        assert_eq!(comparison_filter(0x115, true), 0x95);
+        assert_eq!(comparison_filter(0x115, false), 0x195);
+        assert_eq!(comparison_filter(0x15, true), 0x95);
+        assert_eq!(comparison_filter(0x15, false), 0x95);
+    }
     use super::{NoLiveQuads, parse_no_live_quads, read_no_live_quads};
 
     const A: u64 = 0xc10e_7d95_d826_6d2a;
