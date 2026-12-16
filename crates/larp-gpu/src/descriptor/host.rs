@@ -207,6 +207,22 @@ fn view_stride(view: &View) -> Option<u32> {
     })
 }
 
+// t255 layout adapted from lemonteaau's iceboerg00/bogdy-amd#209 via
+// upstream 1d86ea3. Keep the original flags and slot tracking:
+// a CBV has a discriminator on AMD, but never a raw buffer's element stride.
+/// The stride table's word for a heap slot: the element stride (with `kind`
+/// OR'ed in), the CBV sentinel (`larp_shader::emit::SLOT_STRIDE_CBV`) for a
+/// constant buffer view on AMD, or 0 for any other slot. Ported from
+/// lemonteaau's iceboerg00/bogdy-amd#209 via bogdy-rdna 1d86ea3 and VIctory
+/// Bogdy 2.4.0.
+fn stride_word(stride: Option<u32>, kind: u32, constant: bool, amd: bool) -> u32 {
+    match stride {
+        Some(bytes) => bytes | kind,
+        None if amd && constant => larp_shader::emit::SLOT_STRIDE_CBV,
+        None => 0,
+    }
+}
+
 /// What else the table of strides says of a typed buffer view of an integer
 /// format (`larp_shader::emit::VIEW_INTEGER`, `VIEW_SIGNED`), OR'ed into
 /// the stride; 0 for any other view. (VIctory 4243a96a, by cool_fox
@@ -1345,7 +1361,12 @@ impl HostHeap {
         // view is a typed one of an integer format (its d16 accesses move
         // bits); readers of the stride mask them off.
         let kind = view.map_or(0, view_kind);
-        let stride_val = stride.unwrap_or(0) | kind;
+        let stride_val = stride_word(
+            stride,
+            kind,
+            matches!(view, Some(View::Constant(..))),
+            larp_shader::emit::cbv_sentinel_on(),
+        );
         if let Some((_, _, data)) = &self.strides
             && index < larp_shader::emit::SLOT_STRIDES_COUNT
         {
@@ -4299,6 +4320,29 @@ mod tests {
         let word = view_stride(&uav(59, 0, 0)).unwrap_or(0) | view_kind(&uav(59, 0, 0));
         assert_eq!(word & VIEW_STRIDE_BITS, 2, "R16_SINT's stride under the marks");
         assert_eq!(VIEW_STRIDE_BITS & (VIEW_INTEGER | VIEW_SIGNED), 0);
+    }
+
+    /// The stride table gives a Radeon constant buffer view a discriminator
+    /// the shader can tell from a buffer, a texture or a null slot; other
+    /// adapters and non-CBV slots keep their words. Ported from lemonteaau's
+    /// iceboerg00/bogdy-amd#209 via VIctory Bogdy 2.4.0.
+    #[test]
+    fn stride_word_distinguishes_amd_constants_from_null_without_losing_flags() {
+        use larp_shader::emit::{SLOT_STRIDE_CBV, VIEW_INTEGER, VIEW_SIGNED, VIEW_STRIDE_BITS};
+        for amd in [false, true] {
+            assert_eq!(stride_word(None, 0, false, amd), 0);
+            for bytes in [1, 4, 16, 2048] {
+                for flags in [0, VIEW_INTEGER, VIEW_INTEGER | VIEW_SIGNED] {
+                    let word = stride_word(Some(bytes), flags, false, amd);
+                    assert_eq!(word & VIEW_STRIDE_BITS, bytes);
+                    assert_eq!(word & !VIEW_STRIDE_BITS, flags);
+                    assert_ne!(word & VIEW_STRIDE_BITS, SLOT_STRIDE_CBV);
+                }
+            }
+        }
+        assert_eq!(stride_word(None, 0, true, false), 0);
+        assert_eq!(stride_word(None, 0, true, true), SLOT_STRIDE_CBV);
+        assert_eq!(SLOT_STRIDE_CBV & (VIEW_INTEGER | VIEW_SIGNED), 0);
     }
 
     /// A null unordered buffer view is of the kind the view it stands for

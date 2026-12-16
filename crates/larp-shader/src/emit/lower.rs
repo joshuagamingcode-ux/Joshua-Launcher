@@ -57,6 +57,38 @@ enum Val {
     Missing(Why),
 }
 
+/// Raw-load predicate and scalar CBV discriminator for a masked t255 word.
+/// Adapted from lemonteaau's iceboerg00/bogdy-amd#209 via bogdy-rdna 1d86ea3 and
+/// VIctory Bogdy 2.4.0. Reading an image descriptor as a buffer can fault on
+/// Radeon. Preserve the original zero-stride CBV fallback on other adapters.
+fn heap_load_kind(s: &mut Shader, c: usize, stride: V, amd: bool) -> (V, V) {
+    let zero = s.m.i32(0);
+    let nonzero = s.m.cmp(c, pred::NE, stride, zero);
+    if !amd {
+        return (nonzero, zero);
+    }
+    let cbv = s.m.i32(super::shader::SLOT_STRIDE_CBV);
+    let not_cbv = s.m.cmp(c, pred::NE, stride, cbv);
+    (s.m.bin(c, Bin::And, nonzero, not_cbv), cbv)
+}
+
+/// Explicit-format tbuffer instructions unpack raw bytes in the shader.
+/// Only a typed load without an explicit format uses a typed descriptor.
+fn raw_buffer_handle(typed: bool, format: Option<u8>) -> bool {
+    !typed || format.is_some()
+}
+
+/// The guard a raw load through a heap-picked buffer runs under: the
+/// caller's guard and a slot that is a real buffer (not a texture, null
+/// slot, or Radeon CBV sentinel).
+fn raw_heap_load_guard(s: &mut Shader, c: usize, stride: V, active: Option<V>) -> V {
+    let (valid, _) = heap_load_kind(s, c, stride, true);
+    match active {
+        Some(active) => s.m.bin(c, Bin::And, active, valid),
+        None => valid,
+    }
+}
+
 pub(crate) struct Lowered {
     pub dxil: Vec<u8>,
     #[cfg(all(test, windows))]
@@ -2359,6 +2391,20 @@ pub fn set_host_nvidia(on: bool) {
 /// Whether [`set_host_nvidia`] said the host GPU is NVIDIA.
 pub(super) fn host_nvidia() -> bool {
     HOST_NVIDIA.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Whether heap slots mark constant buffer views with [`super::shader::SLOT_STRIDE_CBV`]
+/// in the stride table, and reads by index of a slot that is neither a buffer nor a
+/// constant buffer view give zeros instead of reading a texture or null descriptor as a
+/// buffer (which faults on RDNA). AMD hosts only; `LARP_AMD_CBV_SENTINEL=0` turns it off.
+/// The host writes the sentinel under the same test. Ported from lemonteaau's
+/// iceboerg00/bogdy-amd#209 via bogdy-rdna 1d86ea3 and VIctory Bogdy 2.4.0.
+pub fn cbv_sentinel_on() -> bool {
+    static ASKED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    host_is_amd()
+        && *ASKED.get_or_init(|| {
+            !matches!(std::env::var("LARP_AMD_CBV_SENTINEL").as_deref().map(str::trim), Ok("0" | "off"))
+        })
 }
 
 /// How `v_mul_legacy_f32` and its kin (`v_mac_legacy_f32`, `v_mad_legacy_f32`) are
@@ -8735,7 +8781,10 @@ impl<'a> Lower<'a> {
         };
         if let Some(stride) = picked {
             let zero = self.s.m.i32(0);
-            let is_buffer = self.s.m.cmp(self.cur, pred::NE, stride, zero);
+            // On Radeon a CBV slot carries `SLOT_STRIDE_CBV` in the table
+            // and a texture or null slot carries 0: neither is a buffer,
+            // and only the CBV sentinel runs the constant-buffer load.
+            let (is_buffer, cbv) = heap_load_kind(&mut self.s, self.cur, stride, cbv_sentinel_on());
             let at = self.begin_guarded(Some(is_buffer));
             let h = self.handle(site, src, false, (11, 0))?;
             // The bytes the host's raw view begins early by (`view_shift`).
@@ -8764,7 +8813,7 @@ impl<'a> Lower<'a> {
                 raw.push((x, zero));
             }
             let raw = self.end_guarded(at, &raw);
-            let other = self.s.m.cmp(self.cur, pred::EQ, stride, zero);
+            let other = self.s.m.cmp(self.cur, pred::EQ, stride, cbv);
             let at = self.begin_guarded(Some(other));
             let h = self.handle(site, src, false, (13, 0x1_0000))?;
             let mut both = Vec::new();
@@ -14429,12 +14478,28 @@ impl<'a> Lower<'a> {
         // (`shader.rs` `SLOT_SHIFTS`). One kind of view, raw, then serves
         // every access to an untyped buffer. (An access still by index has
         // no stride the code or the host knows, and stops below.)
-        if (!typed || format.is_some())
+        let raw_handle = raw_buffer_handle(typed, *format);
+        if raw_handle
             && index.is_none()
             && let Some(shift) = self.view_shift(src)?
         {
             off = self.shifted(off, shift);
         }
+        // Guard the descriptor access itself, including a straddling
+        // 16-bit read. A select after the load would still issue the read.
+        // Known resources, typed views, stores and atomics keep their paths.
+        // Ported from iceboerg00/bogdy-amd via bogdy-rdna 1d86ea3 and
+        // VIctory Bogdy 2.4.0.
+        let load_guard = if raw_handle
+            && !uav
+            && used.is_none()
+            && let Some(stride) = heap_stride
+            && cbv_sentinel_on()
+        {
+            Some(raw_heap_load_guard(&mut self.s, self.cur, stride, guard))
+        } else {
+            None
+        };
         if let Some((bits, signed)) = narrow {
             // Below a dword: raw buffers are read and written in dwords on
             // 4 bytes, so the dword that holds the value is read and
@@ -14446,6 +14511,8 @@ impl<'a> Lower<'a> {
                 None => off,
                 Some(_) => return Err("a byte or 16-bit buffer access by index"),
             };
+            let at = self.begin_guarded(load_guard);
+            let c = self.cur;
             let h = self.handle(site, src, false, (11 | u, 0))?;
             let k3 = self.s.m.i32(3);
             let within = self.s.m.bin(c, Bin::And, byte, k3);
@@ -14485,6 +14552,9 @@ impl<'a> Lower<'a> {
                     let up = self.s.m.i32(32 - bits);
                     x = self.s.m.bin(c, Bin::Shl, x, up);
                     x = self.s.m.bin(c, Bin::AShr, x, up);
+                }
+                if at.is_some() {
+                    x = self.end_guarded(at, &[(x, zero)])[0];
                 }
                 let Some(Operand::Vector { reg, .. }) = *data else {
                     return Err("a buffer result");
@@ -14693,15 +14763,26 @@ impl<'a> Lower<'a> {
             if index.is_some() {
                 return Err("a typed-format load by index");
             }
+            let at = self.begin_guarded(load_guard);
             let h = self.handle(site, src, false, (11 | u, 0))?;
             let Some(Operand::Vector { reg, .. }) = *data else {
                 return Err("a buffer result");
             };
-            for (k, x) in self.format_load(h, off, f, count)?.into_iter().enumerate() {
+            let mut values = self.format_load(h, off, f, count)?;
+            if at.is_some() {
+                // Join after conversion so even the implicit alpha of a
+                // short format is zero when the slot is invalid.
+                let zero = self.s.m.i32(0);
+                let channels: Vec<_> = values.into_iter().map(|v| (v, zero)).collect();
+                values = self.end_guarded(at, &channels);
+            }
+            for (k, x) in values.into_iter().enumerate() {
                 self.write(inst, Reg::V(reg + k as u8), x, guard);
             }
             return Ok(());
         }
+        let at = self.begin_guarded(load_guard);
+        let c = self.cur;
         let r = if typed {
             if *offen || matches!(off, V::Inst(_)) || *offset != 0 {
                 return Err("a typed buffer load at an offset");
@@ -14760,6 +14841,18 @@ impl<'a> Lower<'a> {
         let Some(Operand::Vector { reg, .. }) = *data else {
             return Err("a buffer result");
         };
+        if at.is_some() {
+            let zero = self.s.m.i32(0);
+            let mut values = Vec::with_capacity(count as usize);
+            for k in 0..count {
+                let x = self.s.m.extract(c, r, k);
+                values.push((self.as_int(x), zero));
+            }
+            for (k, x) in self.end_guarded(at, &values).into_iter().enumerate() {
+                self.write(inst, Reg::V(reg + k as u8), x, guard);
+            }
+            return Ok(());
+        }
         if d16 {
             // Two f16 channels per VGPR (an odd last high half 0); moving
             // halves (`halves`), the 16 bits of each as they are, and so
@@ -16249,7 +16342,7 @@ mod int_image_load_tests {
     /// Calls `record` with the enclosing block's id, the code and the operands of
     /// every record of a DXIL bitcode stream produced by `emit::bitcode::Module`
     /// (unabbreviated LLVM 3.7 records).
-    fn dxil_records(dxil: &[u8], mut record: impl FnMut(Option<u64>, u64, &[u64])) {
+    pub(super) fn dxil_records(dxil: &[u8], mut record: impl FnMut(Option<u64>, u64, &[u64])) {
         // Bitcode begins at the `BC\xc0\xde` magic inside the DXIL part.
         let start = dxil
             .windows(4)
@@ -16675,5 +16768,126 @@ mod walked_tests {
         // no condition: new once, then every walk from that join is old
         assert!(walked.first(Value(1), &[]));
         assert!(!walked.first(Value(1), &[(0, false)]));
+    }
+}
+
+#[cfg(test)]
+mod translation_tests {
+    use super::int_image_load_tests::dxil_records;
+
+    // Evaluate the short, straight-line expressions emitted by the helpers
+    // below. LLVM operand IDs count back from the next value. Keep raw bits so
+    // sign, NaN payload and the two zeros are observable without a GPU.
+    // Ported from VIctory Bogdy 2.4.0 (crates/bogdy-shader/src/emit/lower/translation_tests.rs).
+    fn scalar_bits(build: impl FnOnce(&mut super::Shader, usize) -> super::V) -> u32 {
+        let mut shader = super::Shader::new(false);
+        let c = shader.entry;
+        let result = build(&mut shader, c);
+        shader.m.terminate(c, super::Term::Ret);
+        let mut values = Vec::<u32>::new();
+        let mut constants = 0;
+        dxil_records(&shader.m.write(), |block, code, ops| {
+            let read = |i: usize| values[values.len() - ops[i] as usize];
+            let f = |i| f32::from_bits(read(i));
+            let bits = match (block, code) {
+                (Some(11), 4) => {
+                    let n = (ops[0] >> 1) as u32;
+                    if ops[0] & 1 == 0 { n } else { n.wrapping_neg() }
+                }
+                (Some(11), 6) => ops[0] as u32,
+                (Some(12), 1) => {
+                    constants = values.len();
+                    return;
+                }
+                (Some(12), 2) if ops[2] == super::Bin::Sub as u64 => (f(0) - f(1)).to_bits(),
+                (Some(12), 2) if ops[2] == super::Bin::Add as u64 => (f(0) + f(1)).to_bits(),
+                (Some(12), 2) if ops[2] == super::Bin::And as u64 => read(0) & read(1),
+                (Some(12), 3) if ops[2] == super::Cast::Bitcast as u64 => read(0),
+                (Some(12), 28) if ops[2] == u64::from(super::pred::OLE) => u32::from(f(0) <= f(1)),
+                (Some(12), 28) if ops[2] == u64::from(super::pred::OGE) => u32::from(f(0) >= f(1)),
+                (Some(12), 28) if ops[2] == u64::from(super::pred::NE) => u32::from(read(0) != read(1)),
+                (Some(12), 28) if ops[2] == u64::from(super::pred::EQ) => u32::from(read(0) == read(1)),
+                (Some(12), 29) => read(usize::from(read(2) == 0)),
+                (Some(12), 34) if read(4) == 27 => f(5).floor().to_bits(),
+                (Some(12), 10) => return,
+                (Some(12), _) => panic!("unexpected scalar instruction {code}: {ops:?}"),
+                _ => return,
+            };
+            values.push(bits);
+        });
+        match result {
+            super::V::Inst(i) => values[constants + i as usize],
+            super::V::Const(i) => values[i as usize],
+            _ => unreachable!(),
+        }
+    }
+
+    /// The stride table's sentinel separates a Radeon constant buffer view
+    /// from a real buffer, a texture or a null slot, and the pick-from-heap
+    /// path must only take a buffer via the raw handle and only take the
+    /// constant buffer path on the sentinel. Ported from lemonteaau's
+    /// iceboerg00/bogdy-amd#209 via bogdy-rdna 1d86ea3 and VIctory Bogdy 2.4.0.
+    #[test]
+    fn heap_load_kind_guards_raw_and_constant_reads_on_radeon() {
+        use crate::emit::{SLOT_STRIDE_CBV, VIEW_INTEGER, VIEW_SIGNED, VIEW_STRIDE_BITS};
+        for (amd, word, expected) in [
+            (true, 0, (0, 0)),
+            (true, SLOT_STRIDE_CBV, (0, 1)),
+            (true, 1, (1, 0)),
+            (true, 2048, (1, 0)),
+            (true, VIEW_INTEGER | VIEW_SIGNED | 4, (1, 0)),
+            (false, 0, (0, 1)),
+            (false, 16, (1, 0)),
+        ] {
+            let evaluate = |cbv: bool| {
+                scalar_bits(|s, c| {
+                    let word = s.m.i32(word);
+                    let mask = s.m.i32(VIEW_STRIDE_BITS);
+                    let stride = s.m.bin(c, super::Bin::And, word, mask);
+                    let (raw, marker) = super::heap_load_kind(s, c, stride, amd);
+                    if cbv {
+                        s.m.cmp(c, super::pred::EQ, stride, marker)
+                    } else {
+                        raw
+                    }
+                })
+            };
+            assert_eq!((evaluate(false), evaluate(true)), expected, "amd={amd}, word={word:#x}");
+        }
+    }
+
+    /// An explicit-format tbuffer load uses the raw heap handle, so the
+    /// guard must cover its conversion too; only a stride that is neither
+    /// zero nor the CBV sentinel (and an active lane) lets the load run.
+    /// Ported from iceboerg00/bogdy-amd via VIctory Bogdy 2.4.0.
+    #[test]
+    fn explicit_format_buffer_loads_use_the_raw_heap_guard() {
+        use crate::emit::SLOT_STRIDE_CBV;
+        // GFX10 format 1 is R8_UNORM. A four-channel read also synthesizes
+        // alpha, so the guard must cover conversion as well as the raw read.
+        assert!(super::raw_buffer_handle(true, Some(1)));
+        assert!(super::raw_buffer_handle(false, None));
+        assert!(!super::raw_buffer_handle(true, None));
+
+        for (stride, active, expected) in [
+            (0, None, 0),
+            (SLOT_STRIDE_CBV, None, 0),
+            (1, None, 1),
+            (4, Some(false), 0),
+            (4, Some(true), 1),
+            (0, Some(true), 0),
+            (SLOT_STRIDE_CBV, Some(true), 0),
+        ] {
+            let actual = scalar_bits(|s, c| {
+                let stride = s.m.i32(stride);
+                let active = active.map(|enabled| {
+                    let flag = s.m.i32(u32::from(enabled));
+                    let zero = s.m.i32(0);
+                    s.m.cmp(c, super::pred::NE, flag, zero)
+                });
+                super::raw_heap_load_guard(s, c, stride, active)
+            });
+            assert_eq!(actual, expected, "stride={stride}, active={active:?}");
+        }
     }
 }
