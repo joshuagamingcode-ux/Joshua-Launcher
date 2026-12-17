@@ -63,6 +63,7 @@ Notices are also kept in the files named.
 | skuza-oss/vodka PR #1578 (hodenbaer; larp b43e9f4e) via VIctory Bogdy 2.4.0: secondary console LOD bias added to the sampler's primary bias | GPL-3.0-or-later | `crates/larp-gpu/src/sampler.rs` |
 | VIctory Bogdy 2.4.0: opt-in LOD bias offset and minimum anisotropy for title samplers (`LARP_MIP_BIAS`, `LARP_ANISOTROPY`) | GPL-3.0-or-later | `crates/larp-gpu/src/sampler.rs`, `crates/larp-gpu/src/descriptor/host.rs` |
 | VIctory Bogdy 2.4.0: replacement shader set refreshed from its `shaders/replace-amd` HLSL (compiled with DXC, kept in the external bundle, not in this repository) and the `shadow-merge` local RT shadow tile variant (`LARP_SHADOW_TILE_MERGE`; skuza-oss/vodka PR #2460 by hodenbaer) | GPL-3.0-or-later | `shader-replace/` (bundle), `crates/larp-gpu/src/shader_replace.rs` |
+| larpcity/bogdy #4123 (oVolkra, garlique; upstream #991 and #3845) via VIctory Bogdy 2.4.0: thick 3D texture layouts repeat the whole mip chain in each depth slab | GPL-3.0-or-later | `crates/larp-formats/src/texture.rs` |
 
 ## Libraries
 
