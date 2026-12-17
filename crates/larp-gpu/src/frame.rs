@@ -84,11 +84,21 @@ static SETTING_RATE: AtomicU32 = AtomicU32::new(0);
 /// The frame-rate cap, if one is asked for: `LARP_FRAME_RATE` when set (it fixes the setting),
 /// else the settings' `frame_rate`. Any rate from 1 to 1000 (30, 40, 60, 120, 240).
 fn rate_cap() -> Option<u32> {
-    std::env::var("LARP_FRAME_RATE")
-        .ok()
-        .and_then(|rate| rate.trim().parse::<u32>().ok())
-        .or_else(|| Some(SETTING_RATE.load(Ordering::Relaxed)))
-        .filter(|rate| (1..=1000).contains(rate))
+    if let Ok(text) = std::env::var("LARP_FRAME_RATE") {
+        let text = text.trim();
+        // 0, off, none or unlimited: no cap at all, for a stress test.
+        if text == "0"
+            || text.eq_ignore_ascii_case("off")
+            || text.eq_ignore_ascii_case("none")
+            || text.eq_ignore_ascii_case("unlimited")
+            || text.is_empty()
+        {
+            return None;
+        }
+        return text.parse::<u32>().ok().filter(|rate| (1..=1000).contains(rate));
+    }
+    let rate = SETTING_RATE.load(Ordering::Relaxed);
+    (1..=1000).contains(&rate).then_some(rate)
 }
 
 /// Pictures shown for each of the title's frames by frame generation (XeFG; 1 when not
