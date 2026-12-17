@@ -446,7 +446,7 @@
         "setting.vehicle_lod_bias.label": "Araç LOD sapması",
         "setting.vehicle_texture_limit.about": "Araçların en yüksek doku kalitesi.",
         "setting.vehicle_texture_limit.label": "Araç doku sınırı",
-        "setting.vignette.about": "Experimental. Off: the corners of the picture are not darkened (the final pass runs a little slower). Takes effect after restarting the game.",
+        "setting.vignette.about": "Experimental. Off: the corners of the picture are not darkened. Takes effect after restarting the game.",
         "setting.vignette.label": "Vignette",
         "setting.volumetrics_lighting_quality.about": "Hacimsel efektlerin aydınlatma kalitesi.",
         "setting.volumetrics_lighting_quality.label": "Hacimsel aydınlatma",

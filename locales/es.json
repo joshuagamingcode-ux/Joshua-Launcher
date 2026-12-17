@@ -447,7 +447,7 @@
         "setting.vehicle_lod_bias.label": "Sesgo de detalle de vehículos",
         "setting.vehicle_texture_limit.about": "Calidad máxima de textura de los vehículos.",
         "setting.vehicle_texture_limit.label": "Límite de textura de vehículos",
-        "setting.vignette.about": "Experimental. Desactivado: las esquinas de la imagen no se oscurecen (el pase final va algo más lento). Se aplica al reiniciar el juego.",
+        "setting.vignette.about": "Experimental. Desactivado: las esquinas de la imagen no se oscurecen. Se aplica al reiniciar el juego.",
         "setting.vignette.label": "Viñeta",
         "setting.volumetrics_lighting_quality.about": "Calidad de la iluminación de los efectos volumétricos.",
         "setting.volumetrics_lighting_quality.label": "Calidad de luz volumétrica",

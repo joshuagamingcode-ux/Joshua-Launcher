@@ -443,7 +443,7 @@
     "setting.vehicle_lod_bias.label": "Детализация транспорта",
     "setting.vehicle_texture_limit.about": "Максимальное качество текстур транспорта.",
     "setting.vehicle_texture_limit.label": "Текстуры транспорта",
-    "setting.vignette.about": "Experimental. Off: the corners of the picture are not darkened (the final pass runs a little slower). Takes effect after restarting the game.",
+    "setting.vignette.about": "Experimental. Off: the corners of the picture are not darkened. Takes effect after restarting the game.",
     "setting.vignette.label": "Vignette",
     "setting.volumetrics_lighting_quality.about": "Качество освещения объёмных эффектов (туман, облака).",
     "setting.volumetrics_lighting_quality.label": "Освещение объёма",

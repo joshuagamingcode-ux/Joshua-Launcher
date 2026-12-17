@@ -449,7 +449,7 @@
         "setting.vehicle_lod_bias.label": "载具细节偏移",
         "setting.vehicle_texture_limit.about": "载具最高纹理品质。",
         "setting.vehicle_texture_limit.label": "载具纹理上限",
-        "setting.vignette.about": "Experimental. Off: the corners of the picture are not darkened (the final pass runs a little slower). Takes effect after restarting the game.",
+        "setting.vignette.about": "Experimental. Off: the corners of the picture are not darkened. Takes effect after restarting the game.",
         "setting.vignette.label": "Vignette",
         "setting.volumetrics_lighting_quality.about": "体积效果光照品质。",
         "setting.volumetrics_lighting_quality.label": "体积光照品质",

@@ -445,7 +445,7 @@
         "setting.vehicle_lod_bias.label": "Przesunięcie LOD pojazdów",
         "setting.vehicle_texture_limit.about": "Najwyższa jakość tekstur pojazdów.",
         "setting.vehicle_texture_limit.label": "Limit tekstur pojazdów",
-        "setting.vignette.about": "Experimental. Off: the corners of the picture are not darkened (the final pass runs a little slower). Takes effect after restarting the game.",
+        "setting.vignette.about": "Experimental. Off: the corners of the picture are not darkened. Takes effect after restarting the game.",
         "setting.vignette.label": "Vignette",
         "setting.volumetrics_lighting_quality.about": "Jakość oświetlenia efektów wolumetrycznych.",
         "setting.volumetrics_lighting_quality.label": "Oświetlenie wolumetryczne",

@@ -596,7 +596,7 @@ pub const SETTINGS: &[Setting] = &[
         key: "vignette",
         page: Page::Picture,
         label: "Vignette",
-        about: "Experimental. Off: the corners of the picture are not darkened (the final pass runs a little slower). Takes effect after restarting the game.",
+        about: "Experimental. Off: the corners of the picture are not darkened. Takes effect after restarting the game.",
         target: Target::ScreenEffect(ScreenEffect::Vignette),
         choices: SWITCH,
         when: When::Start("the title's shaders are translated with it once, at start"),

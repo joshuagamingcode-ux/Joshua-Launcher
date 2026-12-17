@@ -1895,11 +1895,34 @@ struct Loading {
     /// Original bytes, including tile padding that no GPU readback can supply.
     /// Discarded when a resource object can start changing the texture.
     row_prefix: Option<Arc<[u8]>>,
-    /// Its upload while the drain has not sent it ([`sent`]): where
-    /// [`level_image`] reads its levels; and whether the drain has sent its
-    /// upload and exchange (its texture is in its resting state from then).
-    unsent: Option<Unsent>,
-    sent: bool,
+    /// The source visible to [`level_image`], advanced only when a drain has sent
+    /// the handle's upload and later copies (`sent`): while the upload is unsent the
+    /// level is read from its mapped memory; after that from the texture a drain
+    /// has shown, keeping the old texture readable across compaction until the copy
+    /// to the replacement is on the graphics queue.
+    readback: Readback,
+}
+
+/// The source visible to [`level_image`] for a loaded handle.
+enum Readback {
+    /// No upload memory and no sent texture to read.
+    Unavailable,
+    /// The upload memory while its upload has not gone to the queue.
+    Upload(Unsent),
+    /// The texture a drain has shown; replaced only when a drain has sent the next form.
+    Card(Arc<Hosted>),
+}
+
+impl Readback {
+    /// A drain has run `ExecuteCommandLists` for `shown` (a loaded handle's upload
+    /// or a compaction copy into a new texture): read from it from now on.
+    fn submitted(&mut self, shown: &Arc<Hosted>) {
+        match self {
+            Self::Unavailable => {}
+            Self::Upload(_) => *self = Self::Card(shown.clone()),
+            Self::Card(source) => *source = shown.clone(),
+        }
+    }
 }
 
 /// A loaded handle's upload memory, kept until its upload is on the queue.
@@ -1967,7 +1990,7 @@ pub fn hand_out_loaded(l: &Loaded) -> u64 {
         next_change: 0,
         cpu_slices: BTreeMap::new(),
         cpu_image: None,
-        loaded: Some(Box::new(Loading { field: false, told: false, objects: 0, row_prefix, unsent: None, sent: false })),
+        loaded: Some(Box::new(Loading { field: false, told: false, objects: 0, row_prefix, readback: Readback::Unavailable })),
     };
     let mut ops = Vec::new();
     match (&shape, &hosted) {
@@ -1989,7 +2012,7 @@ pub fn hand_out_loaded(l: &Loaded) -> u64 {
             if let Some(Op::Upload { buffer, copies, .. }) = &d.upload
                 && let Some(loading) = record.loaded.as_mut()
             {
-                loading.unsent = Some(Unsent { _buffer: buffer.clone(), base: d.base, copies: copies.clone() });
+                loading.readback = Readback::Upload(Unsent { _buffer: buffer.clone(), base: d.base, copies: copies.clone() });
             }
             ops.extend(d.upload);
             ops.push(Op::Shows { handle: 0, hosted: hosted.clone() });
@@ -2257,11 +2280,11 @@ thread_local! {
 /// and its upload memory goes.
 pub(crate) fn sent(handle: u64) {
     with_mips(|m| {
-        if let Ok(r) = record(m, handle)
-            && let Some(l) = r.loaded.as_mut()
-        {
-            l.unsent = None;
-            l.sent = true;
+        if let Ok(r) = record(m, handle) {
+            let shown = r.shown.as_ref().map(|(_, _, hosted)| hosted.clone());
+            if let (Some(hosted), Some(l)) = (shown, r.loaded.as_mut()) {
+                l.readback.submitted(&hosted);
+            }
         }
     });
 }
@@ -2308,8 +2331,8 @@ pub fn level_image(handle: u64, level: u32) -> Option<CpuImage> {
             premise(NOT_READ, || format!("level {level} of loaded handle {handle:#x} asked for: it does not hold it"));
             return None;
         };
-        match &l.unsent {
-            Some(u) => {
+        match &l.readback {
+            Readback::Upload(u) => {
                 // Each piece where the detiling put it.
                 let mut at = Vec::with_capacity(plan.parts.len());
                 for &(sub, _) in &plan.parts {
@@ -2327,8 +2350,8 @@ pub fn level_image(handle: u64, level: u32) -> Option<CpuImage> {
                 add(IMAGES_UPLOAD, 1);
                 Some(Got::Image(plan.image(bytes)))
             }
-            None if l.sent => Some(Got::Card(hosted, plan)),
-            None => {
+            Readback::Card(source) => Some(Got::Card(source.clone(), plan)),
+            Readback::Unavailable => {
                 premise(NOT_READ, || format!("level {level} of loaded handle {handle:#x} asked for: it had no upload memory"));
                 None
             }

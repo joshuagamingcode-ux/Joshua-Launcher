@@ -166,6 +166,62 @@ struct File {
     wide: Option<Box<File>>,
     /// Sidecar `-Od` build for drivers whose compiler OOMs on the `-O3` binary.
     od: Option<Box<File>>,
+    /// The final composite's precompiled forms with the screen effects left out
+    /// (`postfx/no-vignette`, `postfx/no-dark-edges`, `postfx/no-both`).
+    composite: Option<Box<CompositeForms>>,
+}
+
+/// The final composite's replacement forms when screen effects are left out: the
+/// replacement keeps the optimized pass fast while omitting the requested effect.
+#[derive(Default)]
+struct CompositeForms {
+    no_vignette: Option<Box<File>>,
+    no_dark_edges: Option<Box<File>>,
+    no_both: Option<Box<File>>,
+}
+
+/// Which stripped form of the final composite the asked screen effects need.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CompositeForm {
+    NoVignette,
+    NoDarkEdges,
+    NoBoth,
+}
+
+impl CompositeForm {
+    /// The form for the screen effects in `strips` (`false`: the full composite).
+    fn for_strips(strips: larp_shader::emit::Strips) -> Option<Self> {
+        match (strips.vignette, strips.gradient) {
+            (true, true) => Some(Self::NoBoth),
+            (true, false) => Some(Self::NoVignette),
+            (false, true) => Some(Self::NoDarkEdges),
+            (false, false) => None,
+        }
+    }
+
+    fn folder(self) -> &'static str {
+        match self {
+            Self::NoVignette => "postfx/no-vignette",
+            Self::NoDarkEdges => "postfx/no-dark-edges",
+            Self::NoBoth => "postfx/no-both",
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::NoVignette => "no-vignette",
+            Self::NoDarkEdges => "no-dark-edges",
+            Self::NoBoth => "no-both",
+        }
+    }
+
+    fn pick(self, forms: &CompositeForms) -> Option<&File> {
+        match self {
+            Self::NoVignette => forms.no_vignette.as_deref(),
+            Self::NoDarkEdges => forms.no_dark_edges.as_deref(),
+            Self::NoBoth => forms.no_both.as_deref(),
+        }
+    }
 }
 
 /// The usable files of the folder, or why the folder was not read.
@@ -191,6 +247,13 @@ static READ_IDENTITY: OnceLock<[u8; 32]> = OnceLock::new();
 pub(crate) fn identity() -> [u8; 32] {
     let mut hash = blake3::Hasher::new();
     hash.update(&[u8::from(switched_off()), u8::from(shadow_tile_merge_on())]);
+    let strips = crate::shader_cache::postfx_asked();
+    hash.update(&[
+        u8::from(strips.vignette),
+        u8::from(strips.gradient),
+        u8::from(strips.dof),
+        u8::from(strips.heat_haze),
+    ]);
     // The hashes `read` leaves to the translated game shaders.
     let native = std::env::var("LARP_NATIVE_SHADERS").unwrap_or_default();
     let mut native: Vec<&str> = native.split_ascii_whitespace().collect();
@@ -226,7 +289,16 @@ fn folder_identity(dir: &Path) -> [u8; 32] {
         hash.update(bytes);
     };
     part(dir.as_os_str().as_encoded_bytes());
-    for sub in ["", "heap-2097152", "nvidia-od", "nvidia-od/heap-2097152", "shadow-merge"] {
+    for sub in [
+        "",
+        "heap-2097152",
+        "nvidia-od",
+        "nvidia-od/heap-2097152",
+        "shadow-merge",
+        "postfx/no-vignette",
+        "postfx/no-dark-edges",
+        "postfx/no-both",
+    ] {
         let at = if sub.is_empty() { dir.to_path_buf() } else { dir.join(sub) };
         let Ok(entries) = std::fs::read_dir(&at) else {
             part(format!("{sub}: none").as_bytes());
@@ -707,6 +779,36 @@ fn attach_variants(dir: &Path, files: &mut HashMap<(String, &'static str), File>
             file.od = Some(Box::new(od));
         }
     }
+    // The final composite's stripped forms (`postfx/<form>/<file>`), used when
+    // vignette and/or dark screen edges are left out so the optimized pass stays.
+    let key = (FINAL_COMPOSITE.0.to_owned(), FINAL_COMPOSITE.1);
+    if let Some(base) = files.get_mut(&key) {
+        let fname = base
+            .path
+            .file_name()
+            .expect("loaded from the folder")
+            .to_owned();
+        let mut forms = CompositeForms::default();
+        for form in [CompositeForm::NoVignette, CompositeForm::NoDarkEdges, CompositeForm::NoBoth] {
+            let path = dir.join(form.folder()).join(&fname);
+            let Some(mut variant) = load_variant(&path, base, form.name(), refused) else {
+                continue;
+            };
+            variant.wide = load_variant(
+                &dir.join(form.folder()).join("heap-2097152").join(&fname),
+                base,
+                &format!("{} wide", form.name()),
+                refused,
+            )
+            .map(Box::new);
+            match form {
+                CompositeForm::NoVignette => forms.no_vignette = Some(Box::new(variant)),
+                CompositeForm::NoDarkEdges => forms.no_dark_edges = Some(Box::new(variant)),
+                CompositeForm::NoBoth => forms.no_both = Some(Box::new(variant)),
+            }
+        }
+        base.composite = Some(Box::new(forms));
+    }
 }
 
 /// The file names of `paths` (those that are not valid Unicode left out).
@@ -919,6 +1021,7 @@ fn load(path: &Path) -> Result<((String, &'static str), File), String> {
         interface: None,
         wide: None,
         od: None,
+        composite: None,
     };
     Ok(((hash, stage), file))
 }
@@ -1130,36 +1233,50 @@ fn initialized_nvidia_shadow_info<T>(
     }
 }
 
-/// The final composite program (`PS_Composite_97148495`): the replacement in
-/// `shader-replace/7c649c422f6208e4.pixel.dxil` draws the vignette and the dark-edge
-/// gradient itself, so when either is left out the replacement is skipped and the
-/// translated program (patched by `larp_shader::emit`'s postfx strips) runs instead.
+/// The final composite program (`PS_Composite_97148495`): its precompiled
+/// replacement draws the vignette and the dark-edge gradient itself, so when either
+/// is left out the stripped compiled form (`postfx/no-vignette`, `postfx/no-dark-edges`,
+/// `postfx/no-both`) is used instead of the full replacement. The translation
+/// (patched by `larp_shader::emit`'s postfx strips) is only the fallback when a
+/// stripped form is missing.
 const FINAL_COMPOSITE: (&str, &str) = ("7c649c422f6208e4", "pixel");
 
-fn composite_replacement_blocked(hash: &str, stage: &str, strips: larp_shader::emit::Strips) -> bool {
-    stage == FINAL_COMPOSITE.1 && hash.eq_ignore_ascii_case(FINAL_COMPOSITE.0) && (strips.vignette || strips.gradient)
-}
-
-/// Puts the replacement for program `hash` of `stage`, if the folder has a
-/// usable one, in place of `host`'s code, with the structure views it
-/// declares added to the interface. The file's path when it did.
-pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static Path> {
-    if stage == FINAL_COMPOSITE.1 && hash.eq_ignore_ascii_case(FINAL_COMPOSITE.0) {
-        let strips = crate::shader_cache::postfx_asked();
-        if composite_replacement_blocked(hash, stage, strips) {
-            tracing::info!(
+/// Chooses the replacement file for `hash` of `stage`: a stripped final-composite
+/// form when screen effects are left out, else the usual build for the host heap.
+fn select_file(hash: &str, stage: &str, base: &'static File) -> Option<&'static File> {
+    if stage == FINAL_COMPOSITE.1
+        && hash.eq_ignore_ascii_case(FINAL_COMPOSITE.0)
+        && let Some(form) = CompositeForm::for_strips(crate::shader_cache::postfx_asked())
+    {
+        let Some(variant) = base.composite.as_ref().and_then(|forms| form.pick(forms)) else {
+            tracing::warn!(
                 hash,
                 stage,
-                "shader replacement skipped: the final composite is translated so the screen effects left out are not drawn"
+                form = form.name(),
+                "shader replacement: stripped final-composite form is missing; the translation is used"
             );
             return None;
+        };
+        if larp_shader::emit::view_heap_limit() == (1 << 21) - 1 {
+            let Some(wide) = variant.wide.as_deref() else {
+                tracing::warn!(
+                    hash,
+                    stage,
+                    form = form.name(),
+                    "shader replacement: stripped final-composite form has no wide-heap build; the translation is used"
+                );
+                return None;
+            };
+            tracing::debug!(hash, stage, form = form.name(), "shader replacement: stripped final-composite form is used");
+            return Some(wide);
         }
+        tracing::debug!(hash, stage, form = form.name(), "shader replacement: stripped final-composite form is used");
+        return Some(variant);
     }
-    let base = entry(hash, stage)?;
     let o3_variant = pick_heap_variant(hash, stage, base);
     let od_variant = base.od.as_deref().and_then(|f| pick_heap_variant(hash, stage, f));
     let env = std::env::var("LARP_NVIDIA_SHADOW_REPLACE").ok();
-    let file = if stage == "compute" && hash == "191ecaed66eea3b1" {
+    if stage == "compute" && hash == "191ecaed66eea3b1" {
         let (ver, blackwell) = initialized_nvidia_shadow_info(crate::host::host_cell(), |h| {
             (h.nvidia_driver_version(), h.is_nvidia_blackwell())
         });
@@ -1187,7 +1304,7 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
                     driver = %driver,
                     "shader replacement using -Od variant for 191ecaed66eea3b1 on NVIDIA Blackwell 616-620 driver to avoid compiler OOM (#249) while keeping shadow fixes (#1201/#1215)"
                 );
-                od_variant?
+                od_variant
             }
             NvidiaShadowPolicy::UseO3 => {
                 if env
@@ -1201,12 +1318,20 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
                         "LARP_NVIDIA_SHADOW_REPLACE=od requested, but nvidia-od variant is missing; falling back to default replacement"
                     );
                 }
-                o3_variant?
+                o3_variant
             }
         }
     } else {
-        o3_variant?
-    };
+        o3_variant
+    }
+}
+
+/// Puts the replacement for program `hash` of `stage`, if the folder has a
+/// usable one, in place of `host`'s code, with the structure views it
+/// declares added to the interface. The file's path when it did.
+pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static Path> {
+    let base = entry(hash, stage)?;
+    let file = select_file(hash, stage, base)?;
     let with = match with_views(host, &file.views) {
         Ok(with) => with,
         Err(why) => {
@@ -1444,23 +1569,25 @@ pub(crate) fn report() {
 
 #[cfg(test)]
 mod tests {
-    use super::{NvidiaShadowPolicy, composite_replacement_blocked, nvidia_shadow_policy};
+    use super::{CompositeForm, NvidiaShadowPolicy, nvidia_shadow_policy};
 
     #[test]
-    fn final_composite_replacement_is_skipped_only_for_effects_it_carries() {
+    fn final_composite_chooses_the_stripped_form_matching_the_effects_left_out() {
         use larp_shader::emit::Strips;
         let none = Strips::default();
         let vignette = Strips { vignette: true, ..none };
         let gradient = Strips { gradient: true, ..none };
         let dof = Strips { dof: true, ..none };
         let heat_haze = Strips { heat_haze: true, ..none };
-        assert!(!composite_replacement_blocked("7c649c422f6208e4", "pixel", none));
-        assert!(!composite_replacement_blocked("7c649c422f6208e4", "pixel", dof));
-        assert!(!composite_replacement_blocked("7c649c422f6208e4", "pixel", heat_haze));
-        assert!(composite_replacement_blocked("7c649c422f6208e4", "pixel", vignette));
-        assert!(composite_replacement_blocked("7C649C422F6208E4", "pixel", gradient));
-        assert!(!composite_replacement_blocked("7c649c422f6208e4", "compute", vignette));
-        assert!(!composite_replacement_blocked("0000000000000000", "pixel", vignette));
+        assert_eq!(CompositeForm::for_strips(none), None);
+        assert_eq!(CompositeForm::for_strips(dof), None);
+        assert_eq!(CompositeForm::for_strips(heat_haze), None);
+        assert_eq!(CompositeForm::for_strips(vignette), Some(CompositeForm::NoVignette));
+        assert_eq!(CompositeForm::for_strips(gradient), Some(CompositeForm::NoDarkEdges));
+        assert_eq!(CompositeForm::for_strips(Strips { vignette: true, gradient: true, ..none }), Some(CompositeForm::NoBoth));
+        assert_eq!(CompositeForm::NoVignette.folder(), "postfx/no-vignette");
+        assert_eq!(CompositeForm::NoDarkEdges.folder(), "postfx/no-dark-edges");
+        assert_eq!(CompositeForm::NoBoth.folder(), "postfx/no-both");
     }
 
     #[test]

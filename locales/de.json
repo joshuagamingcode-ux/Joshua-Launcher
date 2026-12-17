@@ -449,7 +449,7 @@
         "setting.vehicle_lod_bias.label": "Fahrzeug-LOD-Bias",
         "setting.vehicle_texture_limit.about": "Höchste Texturqualität von Fahrzeugen.",
         "setting.vehicle_texture_limit.label": "Fahrzeug-Texturen",
-        "setting.vignette.about": "Experimental. Off: the corners of the picture are not darkened (the final pass runs a little slower). Takes effect after restarting the game.",
+        "setting.vignette.about": "Experimental. Off: the corners of the picture are not darkened. Takes effect after restarting the game.",
         "setting.vignette.label": "Vignette",
         "setting.volumetrics_lighting_quality.about": "Beleuchtungsqualität volumetrischer Effekte.",
         "setting.volumetrics_lighting_quality.label": "Volumen-Beleuchtung",
