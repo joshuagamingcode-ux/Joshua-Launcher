@@ -159,6 +159,24 @@ pub(crate) enum By {
     Drain,
 }
 
+/// An empty record on Radeon can still have a live descriptor while
+/// slotfree holds the slot (lemonteaau's bogdy-amd#209 via bogdy-rdna
+/// 1d86ea3 and VIctory Bogdy 2.4.0). Only the heap pass needs to
+/// distinguish this from removal: a held slot is left as it is.
+pub(crate) enum Mirrored {
+    Held,
+    Resolved(Option<View>),
+}
+
+impl Mirrored {
+    fn recorded_view(self) -> Option<View> {
+        match self {
+            Self::Held => None,
+            Self::Resolved(view) => view,
+        }
+    }
+}
+
 /// Whether `view` is of a texture the title may fill itself: a texture it
 /// placed in memory, or a texture object.
 pub(crate) fn is_texture_view(view: &View) -> bool {
@@ -1327,13 +1345,17 @@ impl HostHeap {
     /// (`super::view_slot_freed`): if the slot is among those holding
     /// buffer views, the next [`HostHeap::buffer_changes`] gives it, as it
     /// does a slot written, and whatever looks at it then finds no view
-    /// there. Counted.
-    pub(crate) fn buffer_slot_freed(&self, index: u32) {
+    /// there. Counted. A held slot (`LARP_AMD_SLOT_HOLD`) stays in the
+    /// buffer pass until the return to the title pool invalidates the slot
+    /// and its metadata.
+    pub(crate) fn buffer_slot_freed(&self, index: u32, held: bool) {
         use std::sync::atomic::Ordering::Relaxed;
         FREED_SLOTS[0].fetch_add(1, Relaxed);
         if self.buffers.lock().unwrap_or_else(|e| e.into_inner()).contains(&index) {
             FREED_SLOTS[1].fetch_add(1, Relaxed);
-            self.changed.lock().unwrap_or_else(|e| e.into_inner()).insert(index);
+            if !held {
+                self.changed.lock().unwrap_or_else(|e| e.into_inner()).insert(index);
+            }
         }
     }
 
@@ -1675,7 +1697,15 @@ impl HostHeap {
     /// views are made only for draws ([`By::Draw`]), which also copy their
     /// data: a host copy of a buffer is made on first use.
     pub(crate) fn mirror_by(&self, index: u32, handle: u64, by: By) -> Option<View> {
-        self.make_from(index, handle, by, false)
+        self.make_from(index, handle, by, false).recorded_view()
+    }
+
+    /// Reports the slotfree hold under the same slot lock that judged the record, so the
+    /// heap pass can leave a held slot and its pick untouched (`crate::slotfree::amd_hold`)
+    /// instead of clearing its descriptor, kept resource and stride while lists in flight
+    /// may still name it.
+    pub(crate) fn mirror_for_heap_pass(&self, index: u32, handle: u64) -> Mirrored {
+        self.make_from(index, handle, By::Draw, false)
     }
 
     /// [`HostHeap::mirror_by`]; `again`: the record is taken for changed
@@ -1693,7 +1723,7 @@ impl HostHeap {
     /// another texture now (kept on it by a hold, `crate::texevents::hold`):
     /// any making of the record makes the slot, and a record of no view
     /// makes it null.
-    fn make_from(&self, index: u32, handle: u64, by: By, again: bool) -> Option<View> {
+    fn make_from(&self, index: u32, handle: u64, by: By, again: bool) -> Mirrored {
         let _zone = larp_tracy::zone_fine!("views: mirror a title slot");
         let for_draw = by == By::Draw;
         // Diagnostics: the title slots device calls write (they must lie
@@ -1718,7 +1748,7 @@ impl HostHeap {
                     "host view heap: a title slot past its end, not made"
                 );
             }
-            return None;
+            return Mirrored::Resolved(None);
         }
         let stripe = &self.made_locks[self.stripes.at(index)].0;
         #[cfg(not(feature = "diagnostics"))]
@@ -1751,7 +1781,13 @@ impl HostHeap {
         // the slot.
         let current = if view.is_some() { key } else { 0 };
         if (again || prev_made != current) && crate::texevents::freed_held(handle, view.as_ref(), for_draw) {
-            return view;
+            return Mirrored::Resolved(view);
+        }
+        // A slot `crate::slotfree` still holds back on Radeon can be named by a
+        // list in flight: leave its descriptor, kept resource and stride until
+        // it returns to the title's pool (`LARP_AMD_SLOT_HOLD`).
+        if crate::slotfree::amd_hold() && view.is_none() && crate::slotfree::waits(handle) {
+            return Mirrored::Held;
         }
         let Some(view) = view else {
             // Not a view of ours (never written, or of a resource the
@@ -1846,7 +1882,7 @@ impl HostHeap {
                 // a hold of it is over; the title's write ends it, not a bind.)
                 crate::texevents::not_held(handle);
             }
-            return None;
+            return Mirrored::Resolved(None);
         };
         if !again && prev_made == key {
             // The title wrote back the view the slot shows: a hold of the
@@ -1876,7 +1912,7 @@ impl HostHeap {
                             #[cfg(feature = "diagnostics")]
                             super::RECORDS[super::REMADE_KEPT].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         }
-                        return Some(view);
+                        return Mirrored::Resolved(Some(view));
                     }
                     crate::texevents::Hold::Make(m, found) => (making, judged) = (m, Some(found)),
                 }
@@ -2015,7 +2051,7 @@ impl HostHeap {
                 self.keep(index, kept.flatten());
             }
         }
-        Some(view)
+        Mirrored::Resolved(Some(view))
     }
 
     /// Whether host slot `index` shows `buffer`; `None` if it shows no
@@ -4279,6 +4315,17 @@ fn give_back<T>(
 mod tests {
     use super::*;
 
+    /// A held slot still has its descriptor, kept resource and stride on
+    /// Radeon (`LARP_AMD_SLOT_HOLD`): ordinary callers see no record for it
+    /// (it is not made null), and the heap pass tells it from removal.
+    #[test]
+    fn a_held_slot_reports_no_record_but_is_not_a_removal() {
+        assert!(Mirrored::Held.recorded_view().is_none());
+        assert!(Mirrored::Resolved(None).recorded_view().is_none());
+        let live = Mirrored::Resolved(Some(View::Constant(256, 64)));
+        assert!(matches!(live.recorded_view(), Some(View::Constant(256, 64))));
+    }
+
     #[test]
     fn only_a_view_the_title_made_empty_has_no_elements_on_the_host() {
         // The world-entry view of our logs and #2297: raw, 0 elements, well
@@ -5293,7 +5340,7 @@ mod tests {
             assert!(super::super::write_record(handle, view.clone()));
             for by in [By::Write, By::Draw, By::Drain] {
                 // (It gives the record's view, whatever the slot got.)
-                let read = heap.make_from(index + 8, handle, by, false);
+                let read = heap.make_from(index + 8, handle, by, false).recorded_view();
                 assert!(matches!(read, Some(View::Sampler(_) | View::ConsoleSampler(_))), "{read:?}");
                 assert_eq!(host.log_messages(), None, "make_from by {by:?} of {view:?}");
             }

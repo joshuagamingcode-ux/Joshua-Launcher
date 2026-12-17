@@ -59,6 +59,7 @@ Notices are also kept in the files named.
 | VIctory Bogdy 2.4.0: write-watch chunk marks and cold skip of unchanged 2 MiB chunks in host-copy refreshes (`LARP_COLD_SKIP`) | GPL-3.0-or-later | `crates/larp-gpu/src/shadow.rs`, `crates/larp-gpu/src/shadow/cold_skip.rs`, `crates/larp-gpu/src/watch.rs`, `crates/larp-gpu/src/host.rs` |
 | VIctory Bogdy 2.4.0: optional skip of empty draws, dispatches and mesh dispatches on AMD (`LARP_SKIP_EMPTY_DRAWS`) | GPL-3.0-or-later | `crates/larp-gpu/src/emptywork.rs`, `crates/larp-gpu/src/draw.rs`, `crates/larp-gpu/src/host.rs`, `crates/larp-gpu/src/lib.rs` |
 | VIctory Bogdy 2.4.0: killed pixel lanes going on until the export keeping their quad partners (`LARP_KILLS_GO_ON`) and the AMD hang guard (`LARP_AMD_HANG_GUARD`) | GPL-3.0-or-later | `crates/larp-shader/src/emit/mod.rs`, `crates/larp-shader/src/emit/lower.rs`, `crates/larp-shader/src/lib.rs`, `crates/larp-gpu/src/host.rs`, `crates/larp-gpu/src/shader_cache.rs` |
+| lemonteaau's iceboerg00/bogdy-amd #209 via bogdy-rdna 1d86ea3 and VIctory Bogdy 2.4.0: Radeon view-slot hold across the `slotfree` wait (`LARP_AMD_SLOT_HOLD`) | GPL-3.0-or-later | `crates/larp-gpu/src/slotfree.rs`, `crates/larp-gpu/src/descriptor.rs`, `crates/larp-gpu/src/descriptor/host.rs`, `crates/larp-gpu/src/draw.rs` |
 
 ## Libraries
 

@@ -2338,7 +2338,7 @@ pub fn set_host_amd(on: bool) {
 }
 
 /// Whether [`set_host_amd`] said the host GPU is AMD.
-pub(super) fn host_is_amd() -> bool {
+pub fn host_is_amd() -> bool {
     HOST_IS_AMD.load(std::sync::atomic::Ordering::Relaxed)
 }
 

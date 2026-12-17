@@ -3980,7 +3980,18 @@ impl State {
             let swept = (n >= named)
                 .then(|| (host.buffer_changed(index), crate::descriptor::stage::seq(), crate::descriptor::ended_count()));
             let handle = heap.handle(index);
-            let view = handle.and_then(|handle| host.mirror(index, handle, true));
+            let mirrored = handle.map_or(crate::descriptor::host::Mirrored::Resolved(None), |handle| {
+                host.mirror_for_heap_pass(index, handle)
+            });
+            let crate::descriptor::host::Mirrored::Resolved(view) = mirrored else {
+                // A slot `crate::slotfree` still holds back on Radeon
+                // (`LARP_AMD_SLOT_HOLD`): keep it as it is, and its pick, until
+                // it returns to the title's pool.
+                if let Some(before) = _before {
+                    picks.put(index, before);
+                }
+                continue;
+            };
             let now = match (&view, handle) {
                 (Some(view), Some(handle)) => {
                     // Every 64 views while the device lives (a cheap query).
