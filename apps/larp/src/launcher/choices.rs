@@ -126,12 +126,13 @@ pub(super) const PROFILES: [(&str, &str); 6] = [
     ("native", "Native (100% Native AA)"),
 ];
 /// The frame-rate caps larp's `LARP_FRAME_RATE` takes, as frame intervals.
-pub(super) const CAPS: [(&str, &str); 5] = [
+pub(super) const CAPS: [(&str, &str); 6] = [
     ("33.333", "30 fps"),
     ("25.000", "40 fps"),
     ("16.667", "60 fps"),
     ("8.333", "120 fps"),
     ("4.167", "240 fps"),
+    ("off", "Sin límite"),
 ];
 /// Output resolution presets offered in the Graphics tab (`key`, `label`).
 /// Empty key (`""`) leaves larp's own size (its `settings.ini`, else 4K);
@@ -766,6 +767,9 @@ impl Choices {
 /// `LARP_FRAME_RATE` for a cap in milliseconds (30, 40 or 60 frames a
 /// second, those larp takes); `None` (uncapped): larp's own.
 fn frame_rate(cap_ms: &str) -> Option<&'static str> {
+    if cap_ms.trim().eq_ignore_ascii_case("off") {
+        return Some("0");
+    }
     let ms: f64 = cap_ms.trim().parse().ok()?;
     // "Uncapped" (0) of earlier launchers: 60 ([`Choices::read_for`]).
     if ms <= 0.0 {
