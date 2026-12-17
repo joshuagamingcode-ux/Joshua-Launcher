@@ -135,12 +135,16 @@ fn session(t: u32) -> u32 {
 }
 
 /// Frame generation now: frames shown for each of the title's (0: off), its name, whether it is
-/// AMD's (one added to each), and whether Streamline presents the generated frames (our presents
-/// then count only the title's).
+/// AMD's (one added to each), and whether the generator presents the generated frames itself
+/// (Streamline's and Intel's XeSS FG swap chains present them; our presents then count only the
+/// title's).
 pub(super) fn generation() -> (u32, &'static str, bool, bool) {
     if crate::slfg::live() {
         let n = crate::slfg::shown_per_frame();
         return if n > 1 { (n, "DLSS", false, true) } else { (0, "", false, true) };
+    }
+    if let Some((_, each)) = crate::xefg::status() {
+        return (each, "XeSS", false, true);
     }
     match crate::dlssfg::running() {
         Some(g) => (
@@ -358,6 +362,49 @@ mod sampler {
         bytes as f64 / f64::from(1u32 << 30)
     }
 
+    /// The PC's physical memory in use and installed (bytes), from `GlobalMemoryStatusEx`.
+    fn system_memory() -> Option<(u64, u64)> {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        // SAFETY: plain data the call fills in.
+        let mut m: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+        m.dwLength = size_of::<MEMORYSTATUSEX>() as u32;
+        // SAFETY: a sized structure.
+        let ok = unsafe { GlobalMemoryStatusEx(&mut m) } != 0;
+        (ok && m.ullTotalPhys > 0).then(|| (m.ullTotalPhys.saturating_sub(m.ullAvailPhys), m.ullTotalPhys))
+    }
+
+    /// Busy share of the system's processors between two `GetSystemTimes` readings
+    /// (`(idle, kernel, user)` in 100 ns ticks): kernel time includes idle time.
+    fn cpu_busy_percent(before: (u64, u64, u64), now: (u64, u64, u64)) -> Option<f64> {
+        let idle = now.0.checked_sub(before.0)?;
+        let kernel = now.1.checked_sub(before.1)?;
+        let user = now.2.checked_sub(before.2)?;
+        let total = kernel.checked_add(user)?;
+        if total == 0 {
+            return None;
+        }
+        let busy = total.saturating_sub(idle);
+        Some((busy as f64 / total as f64 * 100.0).clamp(0.0, 100.0))
+    }
+
+    /// System CPU use in percent since the previous call (`None` at the first call or
+    /// when the counters did not move). The panel is made on the presenting thread, so
+    /// the interval is the panel's refresh.
+    fn cpu_percent() -> Option<f64> {
+        use windows_sys::Win32::Foundation::FILETIME;
+        use windows_sys::Win32::System::Threading::GetSystemTimes;
+        let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+        let (mut idle, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
+        // SAFETY: pointers to local FILETIME values.
+        if unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } == 0 {
+            return None;
+        }
+        let now = (ticks(idle), ticks(kernel), ticks(user));
+        static LAST: std::sync::Mutex<Option<(u64, u64, u64)>> = std::sync::Mutex::new(None);
+        let before = LAST.lock().unwrap_or_else(|e| e.into_inner()).replace(now);
+        before.and_then(|before| cpu_busy_percent(before, now))
+    }
+
     /// A size as the pools' rows give it: GB with a decimal from 1 GB on,
     /// else MB.
     fn size(bytes: u64) -> String {
@@ -530,16 +577,24 @@ mod sampler {
                     Tone::Value,
                 ));
             }
+            rows.push(line(
+                "CPU",
+                cpu_percent().map_or_else(|| "-".to_owned(), |p| format!("{p:.0}%")),
+                Tone::Value,
+            ));
             // Memory: the process's committed private memory, labelled
             // Commit, not RAM: it counts pages committed whether in the PC's
             // physical memory or not, so it reads above the resident figure
             // (`crate::host::private_bytes`: one counter, no walk of the
-            // working set on the present thread); the card's own memory in
-            // use, the target the layer aims to stay under
-            // (`crate::cardmem`) and the budget, then that memory by the
-            // layer's pools ([`memory`]); and the PC's memory shared with
-            // the card once it is used.
+            // working set on the present thread); the PC's physical memory
+            // in use and installed; the card's own memory in use, the target
+            // the layer aims to stay under (`crate::cardmem`) and the budget,
+            // then that memory by the layer's pools ([`memory`]); and the
+            // PC's memory shared with the card once it is used.
             rows.push(line("Commit", format!("{:.1} GB", gb(crate::host::private_bytes())), Tone::Value));
+            if let Some((used, total)) = system_memory() {
+                rows.push(line("RAM", format!("{:.1} / {:.1} GB", gb(used), gb(total)), Tone::Value));
+            }
             if let Some(g) = crate::host::host().and_then(|h| h.video_memory_groups()) {
                 let over = |group: [u64; 4]| if group[1] > group[0] { Tone::Fixed } else { Tone::Value };
                 let target = crate::cardmem::figures().map_or(g[0][0], |f| f.target());
@@ -568,5 +623,17 @@ mod sampler {
             }
             Panel { columns: COLUMNS, rows }
         }
+    }
+
+    /// CPU use: kernel time includes idle time, so busy is (kernel + user - idle)
+    /// of (kernel + user); no movement gives no reading.
+    #[test]
+    fn cpu_busy_percent_uses_kernel_plus_user_minus_idle() {
+        // 100 ticks: idle 50, kernel 70 (50 idle + 20 busy), user 30: 50 busy of 100.
+        assert_eq!(cpu_busy_percent((0, 0, 0), (50, 70, 30)), Some(50.0));
+        assert_eq!(cpu_busy_percent((10, 20, 30), (10, 20, 30)), None);
+        assert_eq!(cpu_busy_percent((0, 0, 0), (100, 100, 0)), Some(0.0));
+        assert_eq!(cpu_busy_percent((0, 0, 0), (0, 100, 100)), Some(100.0));
+        assert_eq!(cpu_busy_percent((100, 100, 100), (50, 150, 150)), None);
     }
 }
