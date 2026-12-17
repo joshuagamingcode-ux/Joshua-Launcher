@@ -69,7 +69,7 @@ pub fn ask_heat_haze(kept: bool) {
 }
 
 /// Effects left out, read once before the first translation; says them then when any is.
-fn postfx_asked() -> Strips {
+pub(crate) fn postfx_asked() -> Strips {
     *POSTFX_ASKED.get_or_init(|| {
         let asked = Strips {
             vignette: !KEEP_VIGNETTE.load(Ordering::Relaxed),

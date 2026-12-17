@@ -1130,10 +1130,31 @@ fn initialized_nvidia_shadow_info<T>(
     }
 }
 
+/// The final composite program (`PS_Composite_97148495`): the replacement in
+/// `shader-replace/7c649c422f6208e4.pixel.dxil` draws the vignette and the dark-edge
+/// gradient itself, so when either is left out the replacement is skipped and the
+/// translated program (patched by `larp_shader::emit`'s postfx strips) runs instead.
+const FINAL_COMPOSITE: (&str, &str) = ("7c649c422f6208e4", "pixel");
+
+fn composite_replacement_blocked(hash: &str, stage: &str, strips: larp_shader::emit::Strips) -> bool {
+    stage == FINAL_COMPOSITE.1 && hash.eq_ignore_ascii_case(FINAL_COMPOSITE.0) && (strips.vignette || strips.gradient)
+}
+
 /// Puts the replacement for program `hash` of `stage`, if the folder has a
 /// usable one, in place of `host`'s code, with the structure views it
 /// declares added to the interface. The file's path when it did.
 pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static Path> {
+    if stage == FINAL_COMPOSITE.1 && hash.eq_ignore_ascii_case(FINAL_COMPOSITE.0) {
+        let strips = crate::shader_cache::postfx_asked();
+        if composite_replacement_blocked(hash, stage, strips) {
+            tracing::info!(
+                hash,
+                stage,
+                "shader replacement skipped: the final composite is translated so the screen effects left out are not drawn"
+            );
+            return None;
+        }
+    }
     let base = entry(hash, stage)?;
     let o3_variant = pick_heap_variant(hash, stage, base);
     let od_variant = base.od.as_deref().and_then(|f| pick_heap_variant(hash, stage, f));
@@ -1423,7 +1444,24 @@ pub(crate) fn report() {
 
 #[cfg(test)]
 mod tests {
-    use super::{NvidiaShadowPolicy, nvidia_shadow_policy};
+    use super::{NvidiaShadowPolicy, composite_replacement_blocked, nvidia_shadow_policy};
+
+    #[test]
+    fn final_composite_replacement_is_skipped_only_for_effects_it_carries() {
+        use larp_shader::emit::Strips;
+        let none = Strips::default();
+        let vignette = Strips { vignette: true, ..none };
+        let gradient = Strips { gradient: true, ..none };
+        let dof = Strips { dof: true, ..none };
+        let heat_haze = Strips { heat_haze: true, ..none };
+        assert!(!composite_replacement_blocked("7c649c422f6208e4", "pixel", none));
+        assert!(!composite_replacement_blocked("7c649c422f6208e4", "pixel", dof));
+        assert!(!composite_replacement_blocked("7c649c422f6208e4", "pixel", heat_haze));
+        assert!(composite_replacement_blocked("7c649c422f6208e4", "pixel", vignette));
+        assert!(composite_replacement_blocked("7C649C422F6208E4", "pixel", gradient));
+        assert!(!composite_replacement_blocked("7c649c422f6208e4", "compute", vignette));
+        assert!(!composite_replacement_blocked("0000000000000000", "pixel", vignette));
+    }
 
     #[test]
     fn replacement_folder_is_looked_for_beside_the_exe_then_in_both_build_tree_layouts() {

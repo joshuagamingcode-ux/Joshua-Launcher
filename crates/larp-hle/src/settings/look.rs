@@ -79,10 +79,8 @@ const LAYOUT: &[(&str, &[(&str, &[&str])])] = &[
         &[
             ("look.section.output", &["*console", "+display_mode", "resolution", "frame_rate", "sync_interval"]),
             ("look.section.world", &["crowd_density", "traffic_density"]),
-            (
-                "look.section.image",
-                &["gamma", "exposure", "depth_of_field", "vignette", "dark_edges", "heat_haze"],
-            ),
+            ("look.section.image", &["gamma", "exposure"]),
+            ("look.section.effects", &["depth_of_field", "vignette", "dark_edges", "heat_haze"]),
             ("look.section.language", &["language"]),
             ("look.section.output", &["+stretch"]),
             ("look.section.menu", &["*style", "*see", "*text", "*export", "*import", "*restart"]),
