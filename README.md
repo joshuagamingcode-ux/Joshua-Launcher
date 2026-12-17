@@ -45,13 +45,14 @@ El objetivo de ajuste en un RX 9060 XT es **≥30 fps reales / 60 mostrados** co
 base están en [docs/bench-2026-12-06.md](docs/bench-2026-12-06.md) y las de la fase de rendimiento en
 [docs/bench-2026-12-17-rendimiento.md](docs/bench-2026-12-17-rendimiento.md).
 
-- **Shaders de reemplazo optimizados:** el conjunto incluye 18 reemplazos optimizados del conjunto `replace`
+- **Shaders de reemplazo optimizados:** el conjunto incluye 22 reemplazos optimizados del conjunto `replace`
   de VIctory Bogdy 2.4.0 (sondas GI en pantalla, SSS y temporal, máscaras de material, PBR diferido, terreno,
-  follaje, pelo, nubes, niebla volumétrica, composición del desenfoque de fondo, mallas de peatones, etc.) y las
-  sombras solares en cascada con un port estructurado (`CS_ShadowRenderTiledCascades`, de 1,97 a 0,34 ms por
+  follaje, pelo, nubes, niebla volumétrica, composición del desenfoque de fondo, iluminación por mosaicos —con
+  los 4 shaders de vértice adaptados a la etapa de rectángulos de esta capa—, mallas de peatones, etc.) y las
+  sombras solares en cascada con un port estructurado (`CS_ShadowRenderTiledCascades`, de 1,97 a 0,28 ms por
   fotograma en la RX 9060 XT). En una escena de calle con ~7.000 dibujos por fotograma (1440p, FSR 4.1.2
-  Calidad mejorada 0.73, XeFG 2x), el trabajo de la cola gráfica baja de **27,9 a 26,2 ms por fotograma**
-  (−1,7 ms, −6 %); en una vista limitada por GPU se pasa de 29,7 fps de media a 30,0 fps estables.
+  Calidad mejorada 0.73, XeFG 2x), el trabajo de la cola gráfica baja de **27,9 a 25,9 ms por fotograma**
+  (−2,0 ms, −7 %); en una vista limitada por GPU se pasa de 29,7 fps de media a 30,0 fps estables.
 - **Memoria virtual:** 32 GB o más. El lanzador la comprueba y ofrece configurarla; con menos, el juego puede
   ralentizarse o cerrarse en zonas densas y deja de conservar pipelines en caché entre inicios.
 
