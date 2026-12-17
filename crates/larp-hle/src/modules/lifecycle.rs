@@ -244,7 +244,7 @@ fn fit_into(area: &RECT, width: i32, height: i32) -> (i32, i32) {
 fn hook(hwnd: HWND) {
     #[cfg(windows)]
     {
-        larp_gpu::on_presenter_message(Some(super::gameinput::mouse::handle_window_message));
+        larp_gpu::on_presenter_message(Some(presenter_message));
     }
     if hwnd.is_null() {
         return;
@@ -345,18 +345,7 @@ extern "system" fn window_proc(
     // Joshua Launcher's F1 drawer (`larp_gpu::rv`): F1, and while it is open the
     // keyboard and the mouse. (It is told whether larp's settings menu is
     // open: T is then the menu's, not the co-op chat line's.)
-    larp_gpu::rv::set_larp_menu(crate::settings::is_open());
-    if let Some(answer) = larp_gpu::rv::input::message(hwnd as isize, message, wparam, lparam) {
-        // The mouse-look's hold (hidden, clipped cursor) let go while it is
-        // open, to be taken back when it closes.
-        if larp_gpu::rv::captured() && super::gameinput::mouse::mouse_captured() {
-            super::gameinput::mouse::set_capture(hwnd, false);
-            RV_RELEASED.store(true, Ordering::Relaxed);
-        }
-        return answer;
-    }
-    rv_mouse_look(hwnd, message, wparam);
-    if super::gameinput::mouse::handle_window_message(hwnd, message, wparam, lparam) {
+    if presenter_message(hwnd, message, wparam, lparam) {
         return 0;
     }
     // `LARP_HIDE_CURSOR=1` (Joshua Launcher's launcher, "Hide cursor"): no cursor
@@ -428,6 +417,32 @@ fn rv_mouse_look(hwnd: HWND, message: u32, wparam: usize) {
         RV_RELEASED.store(false, Ordering::Relaxed);
         super::gameinput::mouse::set_capture(hwnd, true);
     }
+}
+
+/// Handles a message of the window the picture is in: our F1 drawer first
+/// (F1, and while it is open the keyboard and mouse), then the mouse-look
+/// hold's return and larp's mouse input. Shared by the title's subclassed
+/// procedure and the presenter window's own procedure (the fallback window
+/// this layer creates when the title makes none).
+pub(crate) fn presenter_message(
+    hwnd: *mut c_void,
+    message: u32,
+    wparam: usize,
+    lparam: isize,
+) -> bool {
+    let hwnd = hwnd as HWND;
+    larp_gpu::rv::set_larp_menu(crate::settings::is_open());
+    if let Some(_) = larp_gpu::rv::input::message(hwnd as isize, message, wparam, lparam) {
+        // The mouse-look's hold (hidden, clipped cursor) let go while it is
+        // open, to be taken back when it closes.
+        if larp_gpu::rv::captured() && super::gameinput::mouse::mouse_captured() {
+            super::gameinput::mouse::set_capture(hwnd, false);
+            RV_RELEASED.store(true, Ordering::Relaxed);
+        }
+        return true;
+    }
+    rv_mouse_look(hwnd, message, wparam);
+    super::gameinput::mouse::handle_window_message(hwnd, message, wparam, lparam)
 }
 
 /// Whether the mouse-look's hold, let go for the overlay, is taken back on

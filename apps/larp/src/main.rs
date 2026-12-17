@@ -513,6 +513,20 @@ fn view_limit_from_env(value: Option<&str>) -> Option<u32> {
     value.and_then(|value| value.trim().parse().ok())
 }
 
+/// Nonzero while Joshua Launcher's F10 settings menu is open: Joshua Menu (F2) refuses
+/// to open then, so both menus never overlap. Looked up by JoshuaMenu.asi.
+#[unsafe(no_mangle)]
+pub extern "C" fn joshua_engine_menu_open() -> u32 {
+    u32::from(larp_hle::settings::is_open())
+}
+
+/// Joshua Menu's hold on the title's input (XInput button bits plus 0x8000_0000 for its
+/// keyboard navigation keys); 0 releases it. Looked up by JoshuaMenu.asi.
+#[unsafe(no_mangle)]
+pub extern "C" fn joshua_menu_hold(mask: u32) {
+    larp_hle::modules::gameinput::set_menu_hold(mask);
+}
+
 #[cfg(test)]
 mod view_limit_tests {
     use super::view_limit_from_env;

@@ -466,6 +466,24 @@ fn record_keys(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     keys
 }
 
+/// Joshua Menu's (F2) hold on the title's input: its `joshua_menu_hold(mask)` export.
+static MENU_HOLD: AtomicU32 = AtomicU32::new(0);
+
+/// Sets the input hold mask Joshua Menu asks for (XInput button bits plus
+/// 0x8000_0000 when its keyboard navigation keys are held); 0 releases it.
+pub fn set_menu_hold(mask: u32) {
+    let previous = MENU_HOLD.swap(mask, Ordering::AcqRel);
+    if previous != mask {
+        tracing::debug!("joshua menu hold {mask:#010x}");
+        larp_gpu::rv::set_external_menu_hold(mask != 0);
+    }
+}
+
+/// Whether Joshua Menu currently holds the input.
+pub fn menu_held() -> bool {
+    MENU_HOLD.load(Ordering::Acquire) != 0
+}
+
 /// Extracts the settings-menu action bitmask, digital gamepad button bitmask
 /// (excluding analog stick/trigger axes), and raw keyboard virtual keys for
 /// a single poll.
@@ -535,6 +553,10 @@ fn menu_poll_state(pads: &[Option<PadState>; PADS], keys: &[KeyState]) -> (u32, 
 /// the title gets pads at rest and no keys.
 fn menu_input(pads: &[Option<PadState>; PADS], keys: &[KeyState]) -> bool {
     use crate::settings as menu;
+    // Joshua Menu (F2) holds the title's input while it is open: our F10 menu stays shut.
+    if menu_held() {
+        return false;
+    }
     let (held, pad_buttons, raw_vks) = menu_poll_state(pads, keys);
     let pad_pressed = pads.iter().flatten().any(PadState::pressed);
     if pad_pressed || !keys.is_empty() {
@@ -970,7 +992,8 @@ impl Hub {
         // (what was typed in the drawer moved and toggled that menu too).
         let blocked = larp_gpu::rv::captured()
             || menu_input(&pads, &keys)
-            || larp_gpu::pipeline::holding_input();
+            || larp_gpu::pipeline::holding_input()
+            || menu_held();
         // Joshua Launcher's F1 drawer's Settings tab: its changes, and the options
         // while it is open (`crate::settings::rv_sync`).
         crate::settings::rv_sync();

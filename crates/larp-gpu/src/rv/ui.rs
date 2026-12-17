@@ -378,10 +378,10 @@ pub(crate) enum Action {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum Tab {
     /// larp's settings (its F10 menu's options).
-    #[default]
     Settings,
     Cheats,
-    /// Co-op lobbies (`online`).
+    /// Co-op lobbies (`online`): the only tab of the F1 drawer.
+    #[default]
     Online,
 }
 
@@ -391,10 +391,9 @@ const TABS: [(Tab, &str); 3] = [
     (Tab::Online, "Online"),
 ];
 
-/// The tabs shown: larp's settings (also its F10 menu), the cheats and
-/// co-op. The performance panel is F3 (and larp's F9).
+/// The tabs shown: only co-op. Settings live in F10 and cheats in Joshua Menu (F2).
 fn shown_tabs() -> impl Iterator<Item = (Tab, &'static str)> {
-    TABS.into_iter()
+    TABS.into_iter().filter(|(tab, _)| matches!(tab, Tab::Online))
 }
 
 /// Bottom contextual hint content inside the side drawer.
@@ -3563,7 +3562,7 @@ pub(crate) fn menu(
 
     let shown: Vec<_> = shown_tabs().collect();
     if !shown.iter().any(|(t, _)| *t == state.tab) {
-        state.tab = Tab::Settings;
+        state.tab = Tab::Online;
     }
 
     // Q / E keyboard tab cycling when no text field has focus.

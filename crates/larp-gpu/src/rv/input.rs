@@ -147,7 +147,8 @@ pub fn message(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> Option<is
         let vk = wparam as u16;
         let repeat = lparam & (1 << 30) != 0;
         if vk == VK_F1 {
-            if key_down && !repeat {
+            // This key is the co-op drawer's: Joshua Menu (F2) takes the input while it is open.
+            if key_down && !repeat && !super::external_menu_held() {
                 super::set_menu(!super::menu_open());
             }
             return Some(0);

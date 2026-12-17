@@ -1,7 +1,7 @@
 //! The launcher's window, drawn by us (GDI+ for artwork, sharp matte Tactical
 //! Slate panels, dropdown popups, and vector shapes; GDI for ClearType text).
 //!
-//! Designed in the **Tactical Slate** aesthetic matching the in-game F1 & F3
+//! Designed in the **Tactical Slate** aesthetic matching the in-game F10 & F3
 //! overlays: matte obsidian surfaces, architectural `1px` hairlines, sharp
 //! `2px` geometry, and AMD red accents - full-bleed
 //! waterfront artwork with the embedded Joshua Launcher emblem on Play, a 4-column
@@ -667,7 +667,7 @@ const WIDGETS: [Widget; 77] = [
         Kind::Dropdown,
         "Frame cap",
         152,
-        "The game's frame rate limit. Synced live with the in-game F1 overlay.",
+        "The game's frame rate limit. Synced live with the in-game F10 overlay.",
     ),
     disp_row(
         What::Borderless,
@@ -2392,7 +2392,7 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
             if i18n::spanish() {
                 (
                     format!(
-                        "{cache_lbl} \u{00b7} Menú F1 sincronizado \u{00b7} {overrides} {}",
+                        "{cache_lbl} \u{00b7} Menú F10 sincronizado \u{00b7} {overrides} {}",
                         if overrides == 1 {
                             "ajuste extra"
                         } else {
@@ -2404,7 +2404,7 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
             } else {
                 (
                     format!(
-                        "{cache_lbl} \u{00b7} F1 menu synced \u{00b7} {overrides} override{}",
+                        "{cache_lbl} \u{00b7} F10 menu synced \u{00b7} {overrides} override{}",
                         if overrides == 1 { "" } else { "s" }
                     ),
                     DIM,
@@ -2412,12 +2412,12 @@ fn draw_status_strip(c: &Canvas, s: &State, idx: usize, area: [i32; 4]) {
             }
         } else if i18n::spanish() {
             (
-                format!("{cache_lbl} \u{00b7} Menú F1 y telemetría F3 sincronizados"),
+                format!("{cache_lbl} \u{00b7} Menú F10 y telemetría F3 sincronizados"),
                 DIM,
             )
         } else {
             (
-                format!("{cache_lbl} \u{00b7} F1 overlay & F3 telemetry synced"),
+                format!("{cache_lbl} \u{00b7} F10 overlay & F3 telemetry synced"),
                 DIM,
             )
         }
@@ -2471,9 +2471,9 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
         "XBOX SERIES X"
     };
     let subtitle = if i18n::spanish() {
-        format!("{target_name}  \u{00b7}  DIRECT3D 12  \u{00b7}  F1 MENÚ  \u{00b7}  F3 RENDIMIENTO")
+        format!("{target_name}  \u{00b7}  DIRECT3D 12  \u{00b7}  F10 MENÚ  \u{00b7}  F3 RENDIMIENTO")
     } else {
-        format!("{target_name}  \u{00b7}  DIRECT3D 12  \u{00b7}  F1 MENU  \u{00b7}  F3 PERFORMANCE")
+        format!("{target_name}  \u{00b7}  DIRECT3D 12  \u{00b7}  F10 MENU  \u{00b7}  F3 PERFORMANCE")
     };
     // Small red accent rule above the caption, centered.
     c.fill_rect_argb([(WIDTH - 28) / 2, strip_y - 42, 28, 2], 0xff00_0000 | ACCENT);
@@ -2735,9 +2735,9 @@ fn draw_play_hub(c: &Canvas, s: &State, a: &Assets) {
         LINE,
     );
     let extra_tag = if s.choices.borderless {
-        "Borderless \u{00b7} F1"
+        "Borderless \u{00b7} F10"
     } else {
-        "Windowed \u{00b7} F1"
+        "Windowed \u{00b7} F10"
     };
     c.text(extra_tag, [984, strip_y + 61, 146, 18], 11, 400, DIM, LINE);
 
@@ -2769,7 +2769,7 @@ fn short_row_desc(what: What) -> Option<&'static str> {
         What::Ultrawide => {
             "True Hor+ camera perspective for 16:10, 21:9, and 32:9 monitors without stretch."
         }
-        What::Cap => "Target framerate cap; synced live with the in-game F1 overlay.",
+        What::Cap => "Target framerate cap; synced live with the in-game F10 overlay.",
         What::Borderless => "Borderless fullscreen window matching your desktop display.",
         What::HideCursor => {
             "No mouse cursor over the game picture (shown again in the settings menu)."
@@ -3129,7 +3129,7 @@ fn draw_settings_help(c: &Canvas, s: &State, active_idx: Option<usize>) {
             {
                 ("RENDER", format!("{rw}\u{00d7}{rh}"), GOOD)
             } else {
-                ("SYNC", "Shared with F1 menu".into(), ACCENT)
+                ("SYNC", "Shared with F10 menu".into(), ACCENT)
             }
         }
         What::Threads => {
@@ -3343,14 +3343,14 @@ fn draw_settings(c: &Canvas, s: &State) {
                 0xff00_0000 | ACCENT,
             );
             c.text(
-                "IN-GAME F1 OVERLAY SYNC",
+                "IN-GAME F10 OVERLAY SYNC",
                 [sync_box[0] + 16, sync_box[1] + 14, 300, 16],
                 10,
                 700,
                 ACCENT,
                 LINE,
             );
-            let sync_note = "DLSS / FSR / XeSS, frame cap and frame generation stay in sync with the in-game F1 drawer.";
+            let sync_note = "DLSS / FSR / XeSS, frame cap and frame generation stay in sync with the in-game F10 drawer.";
             c.text(
                 sync_note,
                 [sync_box[0] + 16, sync_box[1] + 32, 376, 28],

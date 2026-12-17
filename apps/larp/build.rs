@@ -70,6 +70,10 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         println!("cargo:rustc-link-arg-bins=/EXPORT:D3D12SDKVersion,DATA");
         println!("cargo:rustc-link-arg-bins=/EXPORT:D3D12SDKPath,DATA");
+        // Joshua Menu's engine handshake (`mods\JoshuaMenu.asi`, MIT): it refuses to open
+        // while our F10 menu is open and holds the title's input while it is open.
+        println!("cargo:rustc-link-arg-bins=/EXPORT:joshua_engine_menu_open");
+        println!("cargo:rustc-link-arg-bins=/EXPORT:joshua_menu_hold");
         // A `winmm.dll` proxy beside the program is loaded by `mods::load_all`,
         // not while Windows starts the process: mods that read the host's
         // name then see `LARP_HOST_NAME` (`src/host_name.rs`).
@@ -369,7 +373,7 @@ fn replacements() {
 /// program uses the folders beside it as before.
 fn bundle() {
     use std::fmt::Write as _;
-    const FOLDERS: [&str; 4] = ["D3D12", "fsr", "dlss", "shader-replace"];
+    const FOLDERS: [&str; 5] = ["D3D12", "fsr", "dlss", "shader-replace", "mods"];
     println!("cargo:rerun-if-env-changed=JOSHUA_BUNDLE_DIR");
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let mut files: Vec<(String, usize, [u8; 32], String)> = Vec::new();

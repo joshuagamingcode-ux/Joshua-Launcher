@@ -126,6 +126,23 @@ pub(crate) fn larp_menu_open() -> bool {
     LARP_MENU.load(Relaxed)
 }
 
+/// Joshua Menu (F2) has the input: its hold mask is set through [`set_external_menu_hold`],
+/// so our F1 online drawer and F10 menu stay shut while it is open.
+static EXTERNAL_HOLD: AtomicBool = AtomicBool::new(false);
+
+/// Called when Joshua Menu opens (true) or releases (false) its input hold.
+pub fn set_external_menu_hold(active: bool) {
+    if EXTERNAL_HOLD.swap(active, Relaxed) != active && active {
+        set_menu(false);
+        coop::close_chat();
+    }
+}
+
+/// Whether Joshua Menu is holding the title's input.
+pub(crate) fn external_menu_held() -> bool {
+    EXTERNAL_HOLD.load(Relaxed)
+}
+
 /// The drawer could not be drawn (`panel::draw`): it stays shut for the run.
 static BROKEN: AtomicBool = AtomicBool::new(false);
 

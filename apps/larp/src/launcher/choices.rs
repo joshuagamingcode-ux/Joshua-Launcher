@@ -7,11 +7,10 @@ use std::collections::BTreeMap;
 use crate::support::adapters::GpuVendor;
 
 /// Set for every run, as larp's own `launch.ps1` sets them: the DualSense's
-/// adaptive triggers and the trainer (F1 menu).
-/// `LARP_ENV_START_ONLY`: the frame-rate cap, upscaler and frame generation
-/// chosen here start the run but stay changeable in the game (F1, F10).
-const BASE: &[(&str, &str)] =
-    &[("LARP_DS_TRIGGERS", "1"), ("LARP_TRAINER", "1"), ("LARP_ENV_START_ONLY", "1")];
+/// adaptive triggers. `LARP_ENV_START_ONLY`: the frame-rate cap, upscaler and
+/// frame generation chosen here start the run but stay changeable in the game
+/// (F10). Cheats are Joshua Menu (F2, `mods\JoshuaMenu.asi`), not `LARP_TRAINER`.
+const BASE: &[(&str, &str)] = &[("LARP_DS_TRIGGERS", "1"), ("LARP_ENV_START_ONLY", "1")];
 /// The output sizes larp's `LARP_RESOLUTION` takes (the title's own list).
 const LARP_SIZES: [(u32, u32); 6] = [
     (3840, 2160),
@@ -477,7 +476,7 @@ impl Choices {
         }
     }
 
-    /// Takes the picture options the game's menus (F1, F10) saved to larp's
+    /// Takes the picture options the game's menu (F10) saved to larp's
     /// `settings.ini` (`ini`): the frame-rate cap, the upscaler and its mode,
     /// frame generation. A `default` value leaves the launcher's choice.
     pub(super) fn take_game_settings(&mut self, ini: &str) {
@@ -925,13 +924,8 @@ mod tests {
         assert_eq!(off["LARP_FRAME_RATE"], "60");
         // The game's own prompt choice stays.
         assert!(!off.contains_key("LARP_PROMPTS"));
-        assert_eq!(
-            (
-                off["LARP_TRAINER"].as_str(),
-                off["LARP_DS_TRIGGERS"].as_str()
-            ),
-            ("1", "1")
-        );
+        assert_eq!(off["LARP_DS_TRIGGERS"].as_str(), "1");
+        assert!(!off.contains_key("LARP_TRAINER"), "cheats come from Joshua Menu (F2), not the old trainer");
         assert!(!off.contains_key("LARP_RESOLUTION") && !off.contains_key("LARP_DISPLAY_MODE"));
         assert!(off.keys().all(|k| k.starts_with("LARP_")));
 

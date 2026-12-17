@@ -9,7 +9,7 @@ update from, so this script copies the fresh build over the installed copy
 It refuses to run while Joshua Launcher or the game is open (use -Stop to
 close them first). The guide is copied too unless -NoGuide is passed.
 
-On the next start the exe refreshes D3D12\, fsr\, dlss\ and shader-replace\
+On the next start the exe refreshes D3D12\, fsr\, dlss\, shader-replace\ and mods\
 beside itself automatically (the .joshua-bundle stamp changes). Saves,
 settings and cache in %LOCALAPPDATA%\JoshuaLauncher are not touched.
 
@@ -154,4 +154,4 @@ Write-Host "Version    : $($vi.FileVersion)"
 Write-Host "Size       : $((Get-Item -LiteralPath $target).Length) bytes"
 Write-Host "SHA-256    : $wantHash"
 Write-Host ''
-Write-Host 'Start it from the shortcut: D3D12, fsr, dlss and shader-replace refresh themselves on start.'
+Write-Host 'Start it from the shortcut: D3D12, fsr, dlss, shader-replace and mods refresh themselves on start.'
