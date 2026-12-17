@@ -40,9 +40,9 @@ Stock `larp` only supported keyboard-as-gamepad buttons with no mouse input. Our
 | **Larp Settings Menu** | **`F10`** | - |
 | **Performance Panel** | **`F3`** (larp's own: `F9`) | - |
 | **Borderless Window Toggle** | **`Alt + Enter`** | - |
-| **Pad: Online / cooperativo** | **`RB + D-pad Up`** | - |
+| **Pad: Online / cooperativo** | **`RB + D-pad Up`** (also **`B`** closes it) | - |
 | **Pad: Joshua Menu** | **`RB + D-pad Left`** | - |
-| **Pad: Ajustes** | **`RB + D-pad Right`** (also `View + Menu`, `LB + RB + View`) | - |
+| **Pad: Ajustes** | **`RB + D-pad Right`** (also `View + Menu`, `LB + RB + View`; **`B`** closes it) | - |
 
 `RB` is used instead of `LB` for the Joshua Launcher pad chords because `LB` opens the weapon wheel in game.
 

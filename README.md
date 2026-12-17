@@ -80,7 +80,7 @@ forks. La caché de shaders y pipelines se guarda por defecto en
 | **F10** | Menú de ajustes de larp / Joshua Launcher |
 | **F8** | Auto-centrado de cámara del vehículo (si está activado) |
 
-Con mando: **RB + Izquierda** abre Joshua Menu (F2), **RB + Derecha** abre Ajustes (F10, además de **View + Menu** y **LB + RB + View**) y **RB + Arriba** abre o cierra el panel Online (F1). Se usa RB en lugar de LB para no activar la rueda de armas.
+Con mando: **RB + Izquierda** abre Joshua Menu (F2), **RB + Derecha** abre Ajustes (F10, además de **View + Menu** y **LB + RB + View**) y **RB + Arriba** abre o cierra el panel Online (F1); **B** también cierra Online y Ajustes. Se usa RB en lugar de LB para no activar la rueda de armas.
 
 ## Archivos y carpetas
 
@@ -136,7 +136,6 @@ copia a `bundle\mods\JoshuaMenu.asi`.
 
 ## Estado
 
-Versión actual del proyecto: **1.1.0**. La siguiente versión planificada es **1.2.0**, centrada en la
-fidelidad gráfica, los efectos opcionales con variantes rápidas del pase final, la densidad de multitud y
-tráfico, Joshua Menu (F2) y la limpieza del menú F10. Las notas de versión se publican en español; consulta
-[docs/releases.md](docs/releases.md).
+Versión actual del proyecto: **1.2.0**. Incluye fidelidad gráfica, los efectos opcionales con variantes rápidas
+del pase final, la densidad de multitud y tráfico, Joshua Menu (F2), la apertura con mando y la limpieza del
+menú F10. Las notas de versión se publican en español; consulta [docs/releases.md](docs/releases.md).

@@ -10,7 +10,7 @@ Las versiones siguen `MAJOR.MINOR.PATCH`:
 - **MINOR:** funciones nuevas compatibles, como ajustes gráficos, Joshua Menu o perfiles de escalado.
 - **MAJOR:** cambios que rompen la compatibilidad con ajustes, perfiles o caché anteriores.
 
-La versión actual es **1.1.0**. El siguiente hito planificado es **1.2.0**, centrado en fidelidad gráfica, variantes rápidas del pase final, densidad de multitud y tráfico, Joshua Menu (F2) y la limpieza del menú F10. Hasta validar esa versión en juego se mantiene la 1.1.0 como versión publicada.
+La versión actual es **1.2.0**, publicada el 17 de diciembre de 2026. Incluye fidelidad gráfica, variantes rápidas del pase final, densidad de multitud y tráfico, Joshua Menu (F2), apertura de menús con mando y la limpieza del menú F10. La versión anterior era la 1.1.0.
 
 ## Qué incluye cada versión
 
@@ -56,18 +56,18 @@ Get-FileHash .\JoshuaLauncher.exe -Algorithm SHA256
 
 Compara el valor obtenido con el publicado en la nota de la versión.
 
-## Estado de la versión 1.2.0 (en preparación)
+## Notas de la versión 1.2.0
 
-Cambios ya integrados en el código y pendientes de validación en juego:
+**Caché: PARTIAL.** Se añaden variantes nuevas del pase final y cambios de fidelidad; el resto de la caché de shaders y pipelines se reutiliza. Conserva `%LOCALAPPDATA%\JoshuaLauncher\cache`.
 
 - **Joshua Menu (F2):** adaptación de Bogdy Menu con tema negro, blanco y rojo AMD, en español por defecto e inglés. Se abre con F2 y no se superpone con F10 ni con el panel F1.
+- **Joshua Menu, encabezado y avisos:** encabezado limpio con solo **JOSHUA MENU** y **v1.0.0** uno al lado del otro; los avisos flotantes muestran **JOSHUA MENU** con el tema negro, blanco y rojo AMD y sin icono lateral.
 - **F10 como único menú de ajustes:** escala de render (incluida **Calidad mejorada 0.73**), límite de fps, generación de fotogramas, efectos de pantalla opcionales, densidad de multitud y tráfico (0–150 %), controles e idioma (español e inglés).
 - **Efectos de pantalla con variantes rápidas:** al desactivar viñeta o bordes oscuros se usa una variante precompilada del pase final, sin añadir una traducción más lenta.
 - **F1 solo online / cooperativo:** el panel F1 conserva únicamente la pestaña Online; los trucos pasan a Joshua Menu (F2) y los ajustes a F10.
-- **Apertura con mando:** **RB + Izquierda** abre Joshua Menu (F2), **RB + Derecha** abre Ajustes (F10) y **RB + Arriba** abre o cierra el panel Online (F1). Se usa RB en lugar de LB para no activar la rueda de armas.
-- **Joshua Menu:** encabezado limpio con solo el nombre y la versión, y avisos flotantes con el nombre «Joshua Menu» y el tema negro, blanco y rojo AMD.
+- **Apertura y cierre con mando:** **RB + Izquierda** abre Joshua Menu (F2), **RB + Derecha** abre Ajustes (F10, además de `View + Menu` y `LB + RB + View`) y **RB + Arriba** abre o cierra el panel Online (F1); **B** cierra Online y Ajustes. Se usa RB en lugar de LB para no activar la rueda de armas.
 - **Fidelidad gráfica:** texturas del pool reiniciadas a ceros al descartarse, seguimiento de lecturas de mips aún sin enviar y mejoras de layout y muestreo de texturas.
 - **Idiomas:** solo español (predeterminado) e inglés.
 - **Atribuciones:** avisos de terceros actualizados en `THIRD_PARTY_NOTICES.md`, con las licencias MIT de Joshua Menu, Kerosene y ViceHook incluidas en el paquete.
 
-La publicación de la versión 1.2.0 queda pendiente de que el usuario valide en juego el rendimiento, la fidelidad visual, Joshua Menu (F2), el panel Online (F1) y los ajustes (F10).
+Archivo: `JoshuaLauncher.exe` — 157 629 952 bytes — SHA-256: `B4F40AFA66A3705613BE31E15B9A84CFEAFC9080B3088C00F7F98FA67CCBE2CC`.

@@ -556,21 +556,35 @@ fn menu_poll_state(pads: &[Option<PadState>; PADS], keys: &[KeyState]) -> (u32, 
 /// weapon wheel).
 const CHORD_DRAWER_TOGGLE: u32 = RIGHT_SHOULDER | UP;
 static DRAWER_CHORD_HELD: AtomicBool = AtomicBool::new(false);
+static DRAWER_B_HELD: AtomicBool = AtomicBool::new(false);
+static DRAWER_B_SWALLOW: AtomicBool = AtomicBool::new(false);
 
-/// Checks the F1 pad chord once per edge. Returns whether the chord is held, so
-/// none of its buttons reaches the title until they are released.
+/// Checks the F1 pad chord and the B close button once per edge. Returns whether
+/// their buttons are held, so none of them reaches the title until released.
 fn drawer_pad_chord(pads: &[Option<PadState>; PADS]) -> bool {
+    let was_open = larp_gpu::rv::drawer_open();
     let held = pads.iter().flatten().any(|p| (p.buttons & CHORD_DRAWER_TOGGLE) == CHORD_DRAWER_TOGGLE);
     let was = DRAWER_CHORD_HELD.swap(held, Ordering::Relaxed);
     if held
         && !was
         && !menu_held()
-        && (!crate::settings::is_open() || larp_gpu::rv::drawer_open())
+        && (!crate::settings::is_open() || was_open)
         && larp_gpu::rv::toggle_drawer_from_gamepad()
     {
         super::lifecycle::rv_drawer_toggled();
     }
-    held
+    // B closes the open F1 drawer, just like it closes F10 and Joshua Menu.
+    let b_held = pads.iter().flatten().any(|p| (p.buttons & B) != 0);
+    let b_was = DRAWER_B_HELD.swap(b_held, Ordering::Relaxed);
+    if !b_held {
+        DRAWER_B_SWALLOW.store(false, Ordering::Relaxed);
+    } else if !b_was && was_open && !menu_held() && !crate::settings::is_open() {
+        larp_gpu::rv::toggle_drawer_from_gamepad();
+        if !larp_gpu::rv::drawer_open() {
+            DRAWER_B_SWALLOW.store(true, Ordering::Relaxed);
+        }
+    }
+    held || (b_held && DRAWER_B_SWALLOW.load(Ordering::Relaxed))
 }
 
 /// The settings menu's share of a poll (`crate::settings`): the actions
