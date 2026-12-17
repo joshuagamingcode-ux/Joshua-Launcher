@@ -26,7 +26,7 @@ pub(super) fn larp_takes(size: (u32, u32)) -> bool {
     LARP_SIZES.contains(&size)
 }
 /// `LARP_UPSCALER_SCALE` of each of [`PROFILES`] (`""`: the title's own upscaler).
-const PROFILE_SCALES: [&str; 7] = ["", "0.667", "0.58", "0.5", "0.333", "1", "0.77"];
+const PROFILE_SCALES: [&str; 8] = ["", "0.667", "0.58", "0.5", "0.333", "1", "0.77", "0.75"];
 /// The prefix of the settings the launcher passes on from what is typed in.
 const PREFIX: &str = "LARP_";
 
@@ -117,7 +117,7 @@ pub(super) struct Choices {
 pub(super) const CONTROLS_MODES: [(&str, &str); 3] =
     [("auto", "Auto (controller or mouse)"), ("mnk", "Mouse & keyboard"), ("pad", "Controller only")];
 
-pub(super) const PROFILES: [(&str, &str); 7] = [
+pub(super) const PROFILES: [(&str, &str); 8] = [
     ("off", "Game's own upscaler"),
     ("quality", "Quality (1440p to 4K)"),
     ("balanced", "Balanced (1270p to 4K)"),
@@ -125,6 +125,7 @@ pub(super) const PROFILES: [(&str, &str); 7] = [
     ("ultra-performance", "Ultra Performance (720p to 4K)"),
     ("native", "Native (100% Native AA)"),
     ("ultra-quality", "Ultra Quality (1970p to 4K)"),
+    ("ultra-quality-1080p", "Ultra Quality 1080p (1920x1080 to 1440p)"),
 ];
 /// The frame-rate caps larp's `LARP_FRAME_RATE` takes, as frame intervals.
 pub(super) const CAPS: [(&str, &str); 6] = [
@@ -510,9 +511,11 @@ impl Choices {
         }
         if self.fsr != 0 {
             // PROFILES: 1 quality, 2 balanced, 3 performance, 4 ultra performance, 5 native,
-            // 6 ultra quality.
+            // 6 ultra quality 0.77, 7 ultra quality 1080p 0.75. The game names the last two
+            // alike (`ultra quality`): keep 7 while the game names it.
             match set("upscaler_mode") {
-                Some("ultra quality") => self.fsr = 6,
+                Some("ultra quality") if self.fsr != 7 => self.fsr = 6,
+                Some("ultra quality") => {}
                 Some("quality") => self.fsr = 1,
                 Some("balanced") => self.fsr = 2,
                 Some("performance") => self.fsr = 3,
@@ -840,6 +843,20 @@ fn unquoted(value: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ultra_quality_1080p_profile_passes_its_scale_and_survives_game_ultra_quality() {
+        assert_eq!(PROFILES[7].0, "ultra-quality-1080p");
+        assert_eq!(PROFILE_SCALES[7], "0.75");
+        let mut c = Choices { fsr: 7, ..Choices::default_for(Some(GpuVendor::Amd)) };
+        c.take_game_settings("upscaler_mode = ultra quality\n");
+        assert_eq!(c.fsr, 7);
+        let s = c.settings(false);
+        assert_eq!(s["LARP_UPSCALER_SCALE"], "0.75");
+        // Another game-chosen mode still wins.
+        c.take_game_settings("upscaler_mode = quality\n");
+        assert_eq!(c.fsr, 1);
+    }
 
     #[test]
     fn what_is_chosen_is_kept() {
