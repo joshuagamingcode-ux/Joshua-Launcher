@@ -71,6 +71,18 @@ impl Fields {
     }
 }
 
+/// LOD_BIAS_SEC (the console sampler's secondary bias, a signed 1.4 field) added to the
+/// primary bias, both made finite and the sum clamped to the host range; a lone primary
+/// bias is kept bitwise. Ported from skuza-oss/vodka PR #1578 (hodenbaer; larp b43e9f4e)
+/// via VIctory Bogdy 2.4.0.
+fn level_bias(primary: f32, secondary: f32) -> f32 {
+    let finite = |v: f32| if v.is_finite() { v } else { 0.0 };
+    let primary = finite(primary);
+    let secondary = finite(secondary).clamp(-2.0, 31.0 / 16.0);
+    let sum = if secondary == 0.0 { primary } else { primary + secondary };
+    sum.clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX)
+}
+
 /// The console's sampler description (27 words): flags, magnification,
 /// minification, mip and depth filters, filter mode, three address modes,
 /// minimum and maximum LOD, LOD bias, secondary bias, anisotropy, its bias
@@ -85,10 +97,46 @@ pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
         address: [words[6], words[7], words[8]],
         min_lod: f(9),
         max_lod: f(10),
-        bias: f(11),
+        bias: level_bias(f(11), f(12)),
         anisotropy: words[13],
         compare: words[16],
         border: [f(17), f(18), f(19), f(20)],
     }
     .host()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::console;
+
+    #[test]
+    fn console_combines_the_two_bias_words() {
+        let mut words = [0; 27];
+        for (primary, secondary, expected) in [
+            (0.0f32, -1.5f32, -1.5),
+            (-0.25, -2.0, -2.25),
+            (1.0, 3.0, 2.9375),
+            (f32::NAN, -4.0, -2.0),
+            (0.5, f32::INFINITY, 0.5),
+            (15.0, 1.0, super::D3D12_MIP_LOD_BIAS_MAX),
+            (-15.0, -2.0, super::D3D12_MIP_LOD_BIAS_MIN),
+        ] {
+            words[11] = primary.to_bits();
+            words[12] = secondary.to_bits();
+            assert_eq!(console(&words).MipLODBias, expected);
+        }
+    }
+
+    #[test]
+    fn console_passes_a_lone_primary_bias_unchanged() {
+        let mut words = [0; 27];
+        words[10] = 8.0f32.to_bits();
+        for filters in [[1, 1, 2], [3, 3, 2], [0, 0, 1], [1, 1, 0]] {
+            words[1..=3].copy_from_slice(&filters);
+            for bias in [-1.5f32, -0.0, 0.5] {
+                words[11] = bias.to_bits();
+                assert_eq!(console(&words).MipLODBias.to_bits(), words[11]);
+            }
+        }
+    }
 }
