@@ -47,6 +47,11 @@ pub fn languages() -> impl Iterator<Item = (&'static str, &'static str)> {
     CATALOGS.iter().map(|locale| (locale.tag, locale.name))
 }
 
+/// The language used when none is selected or the system's is not offered: Spanish.
+fn default_index() -> usize {
+    CATALOGS.iter().position(|locale| locale.tag == "es").unwrap_or(ENGLISH)
+}
+
 pub fn language_tag(tag: &str) -> Option<&'static str> {
     find_index(tag).map(|idx| CATALOGS[idx].tag)
 }
@@ -67,7 +72,7 @@ fn select_index<T: AsRef<str>>(
         Some(tag) if !tag.eq_ignore_ascii_case("auto") && !tag.eq_ignore_ascii_case("system") => find_index(tag),
         _ => system.into_iter().find_map(|tag| find_index(tag.as_ref())),
     };
-    idx.unwrap_or(ENGLISH)
+    idx.unwrap_or_else(default_index)
 }
 
 pub fn initialize(explicit: Option<&str>) {
@@ -83,9 +88,12 @@ pub fn initialize(explicit: Option<&str>) {
 pub fn set_language(tag: Option<&str>) {
     let idx = match tag.map(str::trim).filter(|s| !s.is_empty()) {
         Some(t) if !t.eq_ignore_ascii_case("auto") && !t.eq_ignore_ascii_case("system") => {
-            find_index(t).unwrap_or(ENGLISH)
+            find_index(t).unwrap_or_else(default_index)
         }
-        _ => system_languages().into_iter().find_map(|t| find_index(&t)).unwrap_or(ENGLISH),
+        _ => system_languages()
+            .into_iter()
+            .find_map(|t| find_index(&t))
+            .unwrap_or_else(default_index),
     };
     SELECTED.store(idx, Ordering::Release);
 }
@@ -129,7 +137,7 @@ fn current_catalog() -> &'static Catalog {
     if idx < CATALOGS.len() {
         &CATALOGS[idx]
     } else {
-        &CATALOGS[ENGLISH]
+        &CATALOGS[default_index()]
     }
 }
 
@@ -211,23 +219,14 @@ mod tests {
         assert_eq!(language_tag("en"), Some("en"));
         assert_eq!(language_tag("en-GB"), Some("en"));
         assert_eq!(language_tag("en_US.UTF-8"), Some("en"));
-        assert_eq!(language_tag("de-AT"), Some("de"));
-        assert_eq!(language_tag("fr-CA"), Some("fr"));
         assert_eq!(language_tag("es-ES"), Some("es"));
         assert_eq!(language_tag("es_MX.UTF-8"), Some("es"));
-        assert_eq!(language_tag("pl-PL"), Some("pl"));
-        assert_eq!(language_tag("pt"), Some("pt-BR"));
-        assert_eq!(language_tag("pt-BR"), Some("pt-BR"));
-        assert_eq!(language_tag("pt_BR.UTF-8"), Some("pt-BR"));
-        assert_eq!(language_tag("ru"), Some("ru"));
-        assert_eq!(language_tag("ru-RU"), Some("ru"));
-        assert_eq!(language_tag("ru_RU.UTF-8"), Some("ru"));
-        assert_eq!(language_tag("tr-TR"), Some("tr"));
-        assert_eq!(language_tag("ZH_cn.UTF-8@Hans"), Some("zh-CN"));
-        assert_eq!(language_tag("zh-Hant-TW"), Some("zh-TW"));
-        assert_eq!(language_tag("zh-HK"), Some("zh-TW"));
-        assert_eq!(language_tag("  zh-CN  "), Some("zh-CN"));
+        assert_eq!(language_tag("es-419"), Some("es"));
+        assert_eq!(language_tag("EN_us"), Some("en"));
+        assert_eq!(language_tag("  es  "), Some("es"));
         assert_eq!(language_tag(""), None);
+        assert_eq!(language_tag("de-DE"), None);
+        assert_eq!(language_tag("fr-CA"), None);
         assert_eq!(language_tag("xx-YY"), None);
     }
 
@@ -235,15 +234,14 @@ mod tests {
     fn explicit_overrides_environment_and_system_while_auto_uses_system() {
         let tag = |idx: usize| CATALOGS[idx].tag;
 
-        assert_eq!(tag(select_index(Some("en"), Some("zh-CN"), ["zh-CN"])), "en");
-        assert_eq!(tag(select_index(Some("   "), Some("zh-CN"), ["en"])), "zh-CN");
-        assert_eq!(
-            tag(select_index(Some("auto"), Some("en"), ["xx_YY.UTF-8", "zh_CN.UTF-8"])),
-            "zh-CN"
-        );
-        assert_eq!(tag(select_index(None, Some("SYSTEM"), ["de-DE"])), "de");
-        // An unknown explicit tag falls back to English rather than picking a different language.
-        assert_eq!(tag(select_index(Some("xx-YY"), Some("zh-CN"), ["zh-CN"])), "en");
+        assert_eq!(tag(select_index(Some("en"), Some("es"), ["es"])), "en");
+        assert_eq!(tag(select_index(Some("   "), Some("es"), ["en"])), "es");
+        assert_eq!(tag(select_index(Some("auto"), Some("en"), ["es-ES"])), "es");
+        assert_eq!(tag(select_index(None, Some("SYSTEM"), ["es-ES"])), "es");
+        assert_eq!(tag(select_index(None, None, ["en-US"])), "en");
+        // An unknown explicit tag or a system language not offered falls back to Spanish.
+        assert_eq!(tag(select_index(Some("xx-YY"), Some("en"), ["en"])), "es");
+        assert_eq!(tag(select_index(None, None, ["fr-FR"])), "es");
     }
 
     #[test]
@@ -283,7 +281,7 @@ mod tests {
     #[test]
     fn every_catalog_is_sorted_unique_complete_and_keeps_english_placeholders() {
         let english = &CATALOGS[ENGLISH];
-        assert_eq!(CATALOGS.len(), 11, "expected 11 bundled languages");
+        assert_eq!(CATALOGS.len(), 2, "expected Spanish and English bundled languages");
         let mut seen_names = Vec::<&str>::new();
         for locale in CATALOGS {
             for id in std::iter::once(locale.tag).chain(locale.aliases.iter().copied()) {
