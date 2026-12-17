@@ -432,17 +432,22 @@ pub(crate) fn presenter_message(
 ) -> bool {
     let hwnd = hwnd as HWND;
     larp_gpu::rv::set_larp_menu(crate::settings::is_open());
-    if let Some(_) = larp_gpu::rv::input::message(hwnd as isize, message, wparam, lparam) {
-        // The mouse-look's hold (hidden, clipped cursor) let go while it is
-        // open, to be taken back when it closes.
-        if larp_gpu::rv::captured() && super::gameinput::mouse::mouse_captured() {
-            super::gameinput::mouse::set_capture(hwnd, false);
-            RV_RELEASED.store(true, Ordering::Relaxed);
-        }
+    if larp_gpu::rv::input::message(hwnd as isize, message, wparam, lparam).is_some() {
+        rv_drawer_toggled();
         return true;
     }
     rv_mouse_look(hwnd, message, wparam);
     super::gameinput::mouse::handle_window_message(hwnd, message, wparam, lparam)
+}
+
+/// After the F1 drawer opened (by a key message or the pad chord), release the
+/// mouse-look hold and remember to take it back once the drawer closes.
+pub(crate) fn rv_drawer_toggled() {
+    let hwnd = larp_gpu::rv::input::window();
+    if !hwnd.is_null() && larp_gpu::rv::captured() && super::gameinput::mouse::mouse_captured() {
+        super::gameinput::mouse::set_capture(hwnd, false);
+        RV_RELEASED.store(true, Ordering::Relaxed);
+    }
 }
 
 /// Whether the mouse-look's hold, let go for the overlay, is taken back on

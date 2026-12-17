@@ -143,6 +143,23 @@ pub(crate) fn external_menu_held() -> bool {
     EXTERNAL_HOLD.load(Relaxed)
 }
 
+/// Whether Joshua Launcher's F1 online drawer is open.
+pub fn drawer_open() -> bool {
+    menu_open()
+}
+
+/// Toggles the F1 online drawer from a gamepad chord; returns whether it is open
+/// afterwards. Ignored while Joshua Menu or larp's F10 menu owns the input, or if
+/// the drawer is broken.
+pub fn toggle_drawer_from_gamepad() -> bool {
+    if !enabled() || external_menu_held() || larp_menu_open() || BROKEN.load(Relaxed) {
+        return menu_open();
+    }
+    let open = !menu_open();
+    set_menu(open);
+    menu_open()
+}
+
 /// The drawer could not be drawn (`panel::draw`): it stays shut for the run.
 static BROKEN: AtomicBool = AtomicBool::new(false);
 

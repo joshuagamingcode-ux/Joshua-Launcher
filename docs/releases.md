@@ -64,6 +64,8 @@ Cambios ya integrados en el código y pendientes de validación en juego:
 - **F10 como único menú de ajustes:** escala de render (incluida **Calidad mejorada 0.73**), límite de fps, generación de fotogramas, efectos de pantalla opcionales, densidad de multitud y tráfico (0–150 %), controles e idioma (español e inglés).
 - **Efectos de pantalla con variantes rápidas:** al desactivar viñeta o bordes oscuros se usa una variante precompilada del pase final, sin añadir una traducción más lenta.
 - **F1 solo online / cooperativo:** el panel F1 conserva únicamente la pestaña Online; los trucos pasan a Joshua Menu (F2) y los ajustes a F10.
+- **Apertura con mando:** **RB + Izquierda** abre Joshua Menu (F2), **RB + Derecha** abre Ajustes (F10) y **RB + Arriba** abre o cierra el panel Online (F1). Se usa RB en lugar de LB para no activar la rueda de armas.
+- **Joshua Menu:** encabezado limpio con solo el nombre y la versión, y avisos flotantes con el nombre «Joshua Menu» y el tema negro, blanco y rojo AMD.
 - **Fidelidad gráfica:** texturas del pool reiniciadas a ceros al descartarse, seguimiento de lecturas de mips aún sin enviar y mejoras de layout y muestreo de texturas.
 - **Idiomas:** solo español (predeterminado) e inglés.
 - **Atribuciones:** avisos de terceros actualizados en `THIRD_PARTY_NOTICES.md`, con las licencias MIT de Joshua Menu, Kerosene y ViceHook incluidas en el paquete.

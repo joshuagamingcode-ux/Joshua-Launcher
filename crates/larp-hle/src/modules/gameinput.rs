@@ -15,7 +15,7 @@ use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::ops::Deref;
 use std::ptr::NonNull;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
@@ -527,11 +527,14 @@ fn menu_poll_state(pads: &[Option<PadState>; PADS], keys: &[KeyState]) -> (u32, 
         .fold(0, |all, (_, action)| all | action);
     for pad in pads.iter().flatten() {
         // Controller toggle for the F10 settings menu (Issue #32):
-        // View + Menu (Back+Start / Create+Options) or LB + RB + View.
+        // View + Menu (Back+Start / Create+Options), LB + RB + View, or RB + d-pad right.
+        // RB + d-pad up belongs to Joshua Launcher's F1 online drawer (`drawer_pad_chord`).
         const CHORD_VIEW_MENU: u32 = VIEW | MENU;
         const CHORD_BUMPERS_VIEW: u32 = LEFT_SHOULDER | RIGHT_SHOULDER | VIEW;
+        const CHORD_RB_RIGHT: u32 = RIGHT_SHOULDER | RIGHT;
         if (pad.buttons & CHORD_VIEW_MENU) == CHORD_VIEW_MENU
             || (pad.buttons & CHORD_BUMPERS_VIEW) == CHORD_BUMPERS_VIEW
+            || (pad.buttons & CHORD_RB_RIGHT) == CHORD_RB_RIGHT
         {
             held |= menu::TOGGLE;
         }
@@ -548,11 +551,38 @@ fn menu_poll_state(pads: &[Option<PadState>; PADS], keys: &[KeyState]) -> (u32, 
     (held, pad_buttons, raw_vks)
 }
 
+/// RB + d-pad up opens/closes Joshua Launcher's F1 online drawer (the F10 menu
+/// uses RB + d-pad right and Joshua Menu uses RB + d-pad left; RB avoids LB's
+/// weapon wheel).
+const CHORD_DRAWER_TOGGLE: u32 = RIGHT_SHOULDER | UP;
+static DRAWER_CHORD_HELD: AtomicBool = AtomicBool::new(false);
+
+/// Checks the F1 pad chord once per edge. Returns whether the chord is held, so
+/// none of its buttons reaches the title until they are released.
+fn drawer_pad_chord(pads: &[Option<PadState>; PADS]) -> bool {
+    let held = pads.iter().flatten().any(|p| (p.buttons & CHORD_DRAWER_TOGGLE) == CHORD_DRAWER_TOGGLE);
+    let was = DRAWER_CHORD_HELD.swap(held, Ordering::Relaxed);
+    if held
+        && !was
+        && !menu_held()
+        && (!crate::settings::is_open() || larp_gpu::rv::drawer_open())
+        && larp_gpu::rv::toggle_drawer_from_gamepad()
+    {
+        super::lifecycle::rv_drawer_toggled();
+    }
+    held
+}
+
 /// The settings menu's share of a poll (`crate::settings`): the actions
 /// held on the host's pads and keyboard. While the menu takes the input
 /// the title gets pads at rest and no keys.
 fn menu_input(pads: &[Option<PadState>; PADS], keys: &[KeyState]) -> bool {
     use crate::settings as menu;
+    // Joshua Launcher's F1 drawer owns the input: F10 stays shut while it is open
+    // (and until the key that closed it is let go).
+    if larp_gpu::rv::captured() {
+        return true;
+    }
     // Joshua Menu (F2) holds the title's input while it is open: our F10 menu stays shut.
     if menu_held() {
         return false;
@@ -643,6 +673,23 @@ fn menu_poll_state_boundary_between_analog_drift_and_digital_close_button() {
     assert!(sw_chord.active(mh, mb, &mv, at_1s));
     assert!(!sw_chord.active(held_drift, btns_drift, &vks_drift, at_1s + Duration::from_millis(50)));
     assert!(!sw_chord.active(ch, cb, &cv, t0 + menu::SWALLOW_MAX));
+}
+
+#[test]
+fn pad_menu_and_drawer_chords_are_distinct() {
+    use crate::settings as menu;
+    // RB + d-pad right toggles the F10 settings menu.
+    let menu_pad = PadState { buttons: RIGHT_SHOULDER | RIGHT, ..Default::default() };
+    let (held, _, _) = menu_poll_state(&[Some(menu_pad), None, None, None], &[]);
+    assert_ne!(held & menu::TOGGLE, 0, "RB + d-pad right opens Settings");
+    // RB + d-pad up belongs to the F1 online drawer and must not open F10.
+    let drawer_pad = PadState { buttons: CHORD_DRAWER_TOGGLE, ..Default::default() };
+    let (drawer_held, _, _) = menu_poll_state(&[Some(drawer_pad), None, None, None], &[]);
+    assert_eq!(drawer_held & menu::TOGGLE, 0, "RB + d-pad up is the F1 drawer, not F10");
+    // LB is not used for either menu chord (it opens the weapon wheel).
+    let lb_pad = PadState { buttons: LEFT_SHOULDER | RIGHT, ..Default::default() };
+    let (lb_held, _, _) = menu_poll_state(&[Some(lb_pad), None, None, None], &[]);
+    assert_eq!(lb_held & menu::TOGGLE, 0, "LB + right does not open F10");
 }
 
 #[repr(C)]
@@ -990,7 +1037,9 @@ impl Hub {
         // (And while Joshua Launcher's F1 drawer has them, `larp_gpu::rv`.)
         // While the drawer has them, larp's F10 menu sees none of them either
         // (what was typed in the drawer moved and toggled that menu too).
+        let drawer_chord = drawer_pad_chord(&pads);
         let blocked = larp_gpu::rv::captured()
+            || drawer_chord
             || menu_input(&pads, &keys)
             || larp_gpu::pipeline::holding_input()
             || menu_held();

@@ -1012,7 +1012,7 @@ fn draw(c: &Canvas, s: &mut State, hwnd: HWND) {
             let items: [(&str, &str); 3] = [
                 (t("Check two settings", "Revisa dos ajustes"), t("In the launcher: Settings → Display (your monitor's resolution) and Upscaling. FSR 3.1 is the fastest on RX 7000.", "En el lanzador: Ajustes → Pantalla (la resolución de tu monitor) y Escalado. En RX 7000, FSR 3.1 es el más rápido.")),
                 (t("The first start takes 20 to 30 minutes", "El primer inicio tarda de 20 a 30 minutos"), t("It compiles the game's shaders and pipelines once. Leave it running; later starts take a minute or two.", "Compila una vez los shaders y pipelines del juego. Déjalo terminar; los siguientes inicios tardan uno o dos minutos.")),
-                (t("Keys in game", "Teclas en el juego"), t("F2 Joshua Menu (cheats)  ·  F1 co-op  ·  F10 settings  ·  F3 performance panel", "F2 Joshua Menu (trucos)  ·  F1 cooperativo  ·  F10 ajustes  ·  F3 panel de rendimiento")),
+                (t("Keys in game", "Teclas en el juego"), t("F2 Joshua Menu (cheats)  ·  F1 co-op  ·  F10 settings  ·  F3 performance panel  ·  Pad: RB+Left F2, RB+Right F10, RB+Up F1", "F2 Joshua Menu (trucos)  ·  F1 cooperativo  ·  F10 ajustes  ·  F3 panel de rendimiento  ·  Mando: RB+Izq F2, RB+Der F10, RB+Arr F1")),
             ];
             for (i, (head, body)) in items.iter().enumerate() {
                 numbered_card(c, top + i as i32 * 84, 74, i + 1, head, body);

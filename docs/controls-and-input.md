@@ -40,6 +40,11 @@ Stock `larp` only supported keyboard-as-gamepad buttons with no mouse input. Our
 | **Larp Settings Menu** | **`F10`** | - |
 | **Performance Panel** | **`F3`** (larp's own: `F9`) | - |
 | **Borderless Window Toggle** | **`Alt + Enter`** | - |
+| **Pad: Online / cooperativo** | **`RB + D-pad Up`** | - |
+| **Pad: Joshua Menu** | **`RB + D-pad Left`** | - |
+| **Pad: Ajustes** | **`RB + D-pad Right`** (also `View + Menu`, `LB + RB + View`) | - |
+
+`RB` is used instead of `LB` for the Joshua Launcher pad chords because `LB` opens the weapon wheel in game.
 
 ### Controls profiles
 `F10` → Controls starts with a **Controls profile** row. **Classic PC** is the default above and uses the game's **Default** controller scheme. **Modern PC** is the previous built-in layout. Picking a preset replaces the bindings and keeps the mouse options. Editing a binding saves the layout as **Custom**.

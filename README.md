@@ -80,6 +80,8 @@ forks. La caché de shaders y pipelines se guarda por defecto en
 | **F10** | Menú de ajustes de larp / Joshua Launcher |
 | **F8** | Auto-centrado de cámara del vehículo (si está activado) |
 
+Con mando: **RB + Izquierda** abre Joshua Menu (F2), **RB + Derecha** abre Ajustes (F10, además de **View + Menu** y **LB + RB + View**) y **RB + Arriba** abre o cierra el panel Online (F1). Se usa RB en lugar de LB para no activar la rueda de armas.
+
 ## Archivos y carpetas
 
 - `%LOCALAPPDATA%\JoshuaLauncher\launcher.txt`: opciones del lanzador.
