@@ -42,11 +42,14 @@ impl Fields {
             2 => 3,
             _ => u32::from(compares),
         };
-        let filter = if aniso {
-            0x55
+        let base = if aniso {
+            FILTER_ANISOTROPIC
         } else {
             linear(self.min) << 4 | linear(self.mag) << 2 | u32::from(self.mip == 2)
         };
+        let at_least = min_anisotropy();
+        let promoted = promote_trilinear(base, reduction, compares, at_least);
+        let filter = if promoted { FILTER_ANISOTROPIC } else { base };
         D3D12_SAMPLER_DESC {
             Filter: D3D12_FILTER((reduction << 7 | filter) as i32),
             AddressU: D3D12_TEXTURE_ADDRESS_MODE(self.address[0] as i32),
@@ -55,6 +58,8 @@ impl Fields {
             MipLODBias: self.bias,
             MaxAnisotropy: if aniso {
                 raised_anisotropy(reduction << 7 | filter, self.anisotropy).clamp(1, 16)
+            } else if promoted {
+                at_least
             } else {
                 1
             },
@@ -136,6 +141,11 @@ fn parse_anisotropy(text: Option<&str>) -> u32 {
         .unwrap_or(0)
 }
 
+/// Plain anisotropic filters (`D3D12_FILTER_ANISOTROPIC` without reduction bits and its
+/// point-mip sibling) and plain trilinear (`MIN_MAG_MIP_LINEAR`).
+const FILTER_ANISOTROPIC: u32 = 0x55;
+const FILTER_TRILINEAR: u32 = 0x15;
+
 /// [`min_anisotropy`] applied to a plain anisotropic filter: `at_least` 0 leaves it alone.
 fn raised_anisotropy_with(filter: u32, anisotropy: u32, at_least: u32) -> u32 {
     const PLAIN_ANISOTROPIC: [u32; 2] = [0x55, 0x54];
@@ -143,6 +153,13 @@ fn raised_anisotropy_with(filter: u32, anisotropy: u32, at_least: u32) -> u32 {
         return anisotropy;
     }
     anisotropy.max(at_least).min(16)
+}
+
+/// Raises a plain trilinear sampler to 16x anisotropic when image sharpening asks for
+/// anisotropy: isotropic views look the same, oblique surfaces stay sharp. Comparison,
+/// reduction and point/mip-point samplers keep their own filtering.
+fn promote_trilinear(base_filter: u32, reduction: u32, compares: bool, at_least: u32) -> bool {
+    base_filter == FILTER_TRILINEAR && reduction == 0 && !compares && at_least >= 2
 }
 
 fn raised_anisotropy(filter: u32, anisotropy: u32) -> u32 {
@@ -175,15 +192,22 @@ fn parse_mip_bias(text: Option<&str>) -> Option<f32> {
     (v != 0.0).then_some(v)
 }
 
-/// A title sampler with [`mip_bias_offset`] added to its bias where that is defined; every
-/// other field is as it was.
+/// A title sampler with [`mip_bias_offset`] added to its bias where that is defined, and
+/// plain trilinear promoted to anisotropic while [`min_anisotropy`] is on.
 pub(crate) fn adjust(desc: D3D12_SAMPLER_DESC) -> D3D12_SAMPLER_DESC {
-    match mip_bias_offset() {
-        Some(offset) => {
-            adjust_with(desc, offset)
-        }
+    let mut desc = match mip_bias_offset() {
+        Some(offset) => adjust_with(desc, offset),
         None => desc,
+    };
+    let filter = desc.Filter.0 as u32;
+    let reduction = (filter >> 7) & 3;
+    let compare = desc.ComparisonFunc != D3D12_COMPARISON_FUNC_NEVER;
+    let at_least = min_anisotropy();
+    if promote_trilinear(filter & 0x7F, reduction, compare, at_least) {
+        desc.Filter = D3D12_FILTER(FILTER_ANISOTROPIC as i32);
+        desc.MaxAnisotropy = at_least;
     }
+    desc
 }
 
 fn adjust_with(mut desc: D3D12_SAMPLER_DESC, offset: f32) -> D3D12_SAMPLER_DESC {
@@ -209,7 +233,8 @@ fn adjust_with(mut desc: D3D12_SAMPLER_DESC, offset: f32) -> D3D12_SAMPLER_DESC 
 #[cfg(test)]
 mod tests {
     use super::{
-        adjust_with, anisotropy_setting, console, mip_bias_setting, parse_anisotropy, parse_mip_bias,
+        FILTER_TRILINEAR, adjust_with, anisotropy_setting, console,
+        mip_bias_setting, parse_anisotropy, parse_mip_bias, promote_trilinear,
         raised_anisotropy_with,
     };
 
@@ -284,6 +309,14 @@ mod tests {
         assert_eq!(raised_anisotropy_with(0x55, 2, 0), 2);
         assert_eq!(raised_anisotropy_with(0x15, 2, 8), 2); // plain bilinear, linear mips
         assert_eq!(raised_anisotropy_with(0x155, 2, 8), 2); // reduction sampler
+        // Plain trilinear is promoted to anisotropic 16x unless off, reduced, compared or point-mipped.
+        assert!(promote_trilinear(FILTER_TRILINEAR, 0, false, 16));
+        assert!(promote_trilinear(FILTER_TRILINEAR, 0, false, 2));
+        assert!(!promote_trilinear(FILTER_TRILINEAR, 0, false, 0));
+        assert!(!promote_trilinear(FILTER_TRILINEAR, 1, false, 16)); // comparison/point mip reduction
+        assert!(!promote_trilinear(FILTER_TRILINEAR, 0, true, 16)); // comparison sampler
+        assert!(!promote_trilinear(0x05, 0, false, 16)); // point mips
+        assert!(!promote_trilinear(0x55, 0, false, 16)); // already anisotropic
         let mut words = [0; 27];
         words[1] = 3;
         words[2] = 3;

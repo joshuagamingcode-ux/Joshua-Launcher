@@ -411,19 +411,21 @@ fn switched_off() -> bool {
     std::env::var("LARP_SHADER_REPLACE").is_ok_and(|v| off_value(&v))
 }
 
-/// `LARP_SHADOW_TILE_MERGE=1` (`on`, `true`, `yes`): the local RT shadow tile pass
-/// (`07c93bfb77fecebb`, CS_TraceShadowRays_Full) reads the `shadow-merge` variant, where its
-/// two Wave32 halves decide the 8x8 tile together instead of only the first half doing so.
+/// The local RT shadow tile pass (`07c93bfb77fecebb`, CS_TraceShadowRays_Full) reads the
+/// `shadow-merge` variant by default: its two Wave32 halves decide the 8x8 tile together
+/// instead of only the first half doing so (fixes stepped local shadows at night and indoors).
+/// `LARP_SHADOW_TILE_MERGE=0` (`off`, `false`, `no`) turns it back to the title's replacement.
 /// Ported from VIctory Bogdy 2.4.0 (skuza-oss/vodka PR #2460 by hodenbaer).
 fn shadow_tile_merge_on() -> bool {
     shadow_tile_merge_requested(std::env::var("LARP_SHADOW_TILE_MERGE").ok().as_deref())
 }
 
 fn shadow_tile_merge_requested(value: Option<&str>) -> bool {
-    matches!(
-        value.map(|v| v.trim().to_ascii_lowercase()).as_deref(),
-        Some("1" | "on" | "true" | "yes")
-    )
+    match value.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+        None | Some("") => true,
+        Some("1" | "on" | "true" | "yes") => true,
+        _ => false,
+    }
 }
 
 /// Whether a `LARP_SHADER_REPLACE` value is an off value: `0`, `off` or
@@ -1758,11 +1760,11 @@ mod env_tests {
     use std::path::PathBuf;
 
     #[test]
-    fn shadow_tile_merge_is_asked_for_by_its_on_words_only() {
-        for v in [Some("1"), Some("on"), Some(" TRUE "), Some("yes")] {
+    fn shadow_tile_merge_defaults_on_and_only_its_off_words_turn_it_off() {
+        for v in [None, Some(""), Some("1"), Some("on"), Some(" TRUE "), Some("yes")] {
             assert!(shadow_tile_merge_requested(v), "{v:?} turns it on");
         }
-        for v in [None, Some(""), Some("0"), Some("off"), Some("2")] {
+        for v in [Some("0"), Some("off"), Some("false"), Some("no"), Some("2")] {
             assert!(!shadow_tile_merge_requested(v), "{v:?} leaves it off");
         }
     }
