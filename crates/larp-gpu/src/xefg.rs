@@ -682,6 +682,7 @@ fn set_enabled(api: &Api, r: &mut Running, on: bool) {
         if !on {
             r.meter.pauses += 1;
             SHOWN_EACH.store(0, Relaxed);
+            crate::frame::set_shown_each(1);
         }
     }
 }
@@ -732,4 +733,5 @@ pub(crate) fn after_present() {
         }
         SHOWN_EACH.store(status.frames_presented, Relaxed);
     }
+    crate::frame::set_shown_each(status.frames_presented);
 }

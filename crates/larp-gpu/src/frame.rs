@@ -81,23 +81,76 @@ static REQUESTED_US: AtomicU64 = AtomicU64::new(0);
 /// menu's or `settings.ini`'s `frame_rate`), 0 before any.
 static SETTING_RATE: AtomicU32 = AtomicU32::new(0);
 
-/// A cap above 60 frames a second, if one is asked for: `LARP_FRAME_RATE`
-/// when set (it fixes the setting), else the settings' `frame_rate`.
-fn rate_above_sixty() -> Option<u32> {
+/// The frame-rate cap, if one is asked for: `LARP_FRAME_RATE` when set (it fixes the setting),
+/// else the settings' `frame_rate`. Any rate from 1 to 1000 (30, 40, 60, 120, 240).
+fn rate_cap() -> Option<u32> {
     std::env::var("LARP_FRAME_RATE")
         .ok()
         .and_then(|rate| rate.trim().parse::<u32>().ok())
         .or_else(|| Some(SETTING_RATE.load(Ordering::Relaxed)))
-        .filter(|rate| (61..=1000).contains(rate))
+        .filter(|rate| (1..=1000).contains(rate))
 }
 
-/// The clock's interval for a requested one. The title still requests a
-/// 60 Hz device clock with a higher setting; requests for longer intervals,
-/// such as a 30 Hz sequence, are kept.
+/// Pictures shown for each of the title's frames by frame generation (XeFG; 1 when not
+/// generating). The cap counts shown pictures: with XeFG at 2x, a 60 fps cap paces the
+/// title's real frames at 30 a second so 60 pictures are shown, instead of counting only
+/// real frames and showing up to 120.
+static SHOWN_EACH: AtomicU32 = AtomicU32::new(1);
+
+/// Frame generation now shows `each` pictures for each of the title's frames (1: not
+/// generating): the frame clock is set again for the cap (`LARP_FRAME_RATE`).
+pub fn set_shown_each(each: u32) {
+    let each = each.max(1);
+    if SHOWN_EACH.swap(each, Ordering::Relaxed) == each {
+        return;
+    }
+    let requested = REQUESTED_US.load(Ordering::Relaxed);
+    if requested == 0 {
+        return;
+    }
+    let selected = selected_interval(Duration::from_micros(requested));
+    if clock_interval() != selected {
+        tracing::info!(each, ?selected, "frame interval: the shown-picture multiplier changed");
+        start_clock(selected);
+    }
+}
+
+/// [`selected_interval`] of a requested interval, cap and shown multiplier, for tests.
+fn selected_interval_for(interval: Duration, cap: Option<u32>, each: u32) -> Duration {
+    let Some(cap) = cap else { return interval };
+    let desired = Duration::from_secs_f32(each.max(1) as f32 / cap as f32);
+    // The title requests a 60 Hz clock whatever its cap (higher caps shorten it; lower caps
+    // or frame generation showing more pictures lengthen it). A longer interval the title
+    // asked for itself (a 30 Hz sequence) is kept.
+    if interval <= SIXTIETH { desired } else { interval.max(desired) }
+}
+
+/// The clock's interval for a requested one, with the cap counted in pictures shown.
 fn selected_interval(interval: Duration) -> Duration {
-    rate_above_sixty()
-        .filter(|_| interval <= SIXTIETH)
-        .map_or(interval, |rate| interval.min(Duration::from_secs(1) / rate))
+    selected_interval_for(interval, rate_cap(), SHOWN_EACH.load(Ordering::Relaxed))
+}
+
+#[cfg(test)]
+mod cap_tests {
+    use super::{SIXTIETH, selected_interval_for};
+    use std::time::Duration;
+
+    #[test]
+    fn the_cap_counts_shown_pictures_and_honours_low_caps() {
+        let ms = |d: Duration| d.as_secs_f64() * 1000.0;
+        let close = |a: Duration, b: f64| (ms(a) - b).abs() < 0.01;
+        assert!(close(selected_interval_for(SIXTIETH, Some(60), 1), 1000.0 / 60.0));
+        assert!(close(selected_interval_for(SIXTIETH, Some(60), 2), 1000.0 / 30.0));
+        assert!(close(selected_interval_for(SIXTIETH, Some(120), 1), 1000.0 / 120.0));
+        assert!(close(selected_interval_for(SIXTIETH, Some(30), 1), 1000.0 / 30.0));
+        assert!(close(selected_interval_for(SIXTIETH, Some(30), 2), 1000.0 / 15.0));
+        assert!(close(selected_interval_for(SIXTIETH, Some(40), 1), 1000.0 / 40.0));
+        assert!(close(selected_interval_for(SIXTIETH, Some(240), 1), 1000.0 / 240.0));
+        // No cap: as requested. A longer interval the title asked for itself stays.
+        assert_eq!(selected_interval_for(SIXTIETH, None, 2), SIXTIETH);
+        let long = Duration::from_millis(33);
+        assert_eq!(selected_interval_for(long, Some(120), 1), long);
+    }
 }
 
 /// The clock runs at `interval` from now, after the last tick handed out.
