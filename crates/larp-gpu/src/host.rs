@@ -3220,13 +3220,14 @@ fn create() -> windows::core::Result<Host> {
         let adapter = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))
             .and_then(|factory| factory.EnumAdapterByLuid::<IDXGIAdapter3>(device.GetAdapterLuid()))
             .ok();
-        let is_amd = adapter
-            .as_ref()
-            .and_then(|a| a.GetDesc1().ok())
-            .is_some_and(|d| d.VendorId == 0x1002);
+        let amd_desc = adapter.as_ref().and_then(|a| a.GetDesc1().ok());
+        let is_amd = amd_desc.as_ref().is_some_and(|d| d.VendorId == 0x1002);
+        let rdna2 = is_amd && amd_desc.as_ref().is_some_and(|d| larp_shader::emit::rdna2_device(d.DeviceId));
         larp_shader::emit::set_host_amd(is_amd);
+        larp_shader::emit::set_host_rdna2(rdna2);
         if is_amd {
             tracing::info!(
+                rdna2,
                 bvh_fences = larp_shader::emit::bvh_fences_enabled(),
                 heap_first_lane = larp_shader::emit::heap_first_lane_enabled(),
                 "host device: AMD GPU detected (AMD workarounds active; NVIDIA unaffected)"
@@ -3243,6 +3244,25 @@ fn create() -> windows::core::Result<Host> {
             tracing::warn!(
                 ?unread,
                 "LARP_NO_LIVE_QUADS: entries that are no 16-digit shader hash (nor all); the value is read as unset unless all is in it"
+            );
+        }
+        if let Some(programs) = larp_shader::emit::kills_go_on_key() {
+            tracing::info!(
+                programs,
+                "shader translation: killed pixels go on past the kill until the export, keeping their quad partners (LARP_KILLS_GO_ON; 0 turns it off)"
+            );
+        }
+        if let Some(programs) = larp_shader::emit::kills_go_on_elsewhere() {
+            tracing::warn!(
+                programs,
+                "LARP_KILLS_GO_ON: not applied: it is for AMD cards, and this host is not one"
+            );
+        }
+        let unread = larp_shader::emit::kills_go_on_unread();
+        if !unread.is_empty() {
+            tracing::warn!(
+                ?unread,
+                "LARP_KILLS_GO_ON: entries that are no 16-digit shader hash (nor all, nor 0); the value is read as unset unless all is in it"
             );
         }
         let nvidia = adapter

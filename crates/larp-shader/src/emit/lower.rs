@@ -1297,6 +1297,28 @@ pub(super) fn take_live_quads() -> [u32; 2] {
     LIVE_QUADS.take()
 }
 
+thread_local! {
+    /// See [`with_kills_going_on`].
+    static KILLS_GO_ON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// [from larp #3535] Runs `f` with every lane of a pixel program going on past its kills
+/// ([`Lower::quad_live`] taken as true everywhere): no lane asks its quad and none leaves at
+/// the kill, the killed ones run on until the export, which discards them. The lanes that go
+/// on keep their quad partners, so what they sample past the kill has its derivatives; the
+/// lanes of a quad without a live lane run on where the console's are out of EXEC, as at a
+/// kill inside a per-lane branch. The setting before is back when `f` returns or unwinds.
+pub(super) fn with_kills_going_on<T>(f: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            KILLS_GO_ON.set(self.0);
+        }
+    }
+    let _restore = Restore(KILLS_GO_ON.replace(true));
+    f()
+}
+
 fn need(block: usize) {
     NEEDS.with_borrow_mut(|n| {
         if !n.contains(&block) {
@@ -2318,6 +2340,20 @@ pub fn set_host_amd(on: bool) {
 /// Whether [`set_host_amd`] said the host GPU is AMD.
 pub(super) fn host_is_amd() -> bool {
     HOST_IS_AMD.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+static HOST_RDNA2: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Tells the translator whether the host GPU is an RX 6000 card (RDNA 2,
+/// [`super::rdna2_device`]): the AMD-only forms not yet run there are off by default then
+/// (`LARP_KILLS_GO_ON`).
+pub fn set_host_rdna2(on: bool) {
+    HOST_RDNA2.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether [`set_host_rdna2`] said the host GPU is an RDNA 2 card.
+pub fn host_is_rdna2() -> bool {
+    HOST_RDNA2.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// `LARP_COHERENT_VIEWS` (#1119): `1` on, `0` off; unset, on for an AMD
@@ -7076,6 +7112,13 @@ impl<'a> Lower<'a> {
         if !self.s.pixel || at != Some(self.cur_ir) {
             return Ok(t);
         }
+        if KILLS_GO_ON.get() {
+            // ([`with_kills_going_on`]: no lane asks its quad)
+            if self.quad_live_on.insert(v) {
+                LIVE_QUADS.with(|n| n.set([n.get()[0], n.get()[1] + 1]));
+            }
+            return Ok(t);
+        }
         let whole = self.quad_whole.get_or_insert_with(|| quad_blocks(self.x.st));
         let live = self.x.st.masks.get(&v).copied();
         let (true, Some(live)) = (whole.as_ref().is_some_and(|w| w[self.cur_ir]), live) else {
@@ -9832,6 +9875,10 @@ impl<'a> Lower<'a> {
             && !(self.x.native.wave64 && host_uses_wave32())
             && !LANE_PAIRS.get()
             && !LOCAL_WAVES.get()
+            // Not on an AMD host (LARP_AMD_HANG_GUARD, default on): amdxc64 crashes or the
+            // device is removed (0x887A0006, RX 9000) on the widened form; the handle stays
+            // non-uniform per lane.
+            && !(host_is_amd() && super::amd_hang_guard())
             && whole.is_some();
         if !widenable || SPLIT_JOINS.get() {
             return Ok(true);

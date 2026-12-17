@@ -86,6 +86,9 @@ fn build() -> &'static [u8; 32] {
             u8::from(larp_shader::emit::cmp_sampler_fix_enabled()),
             u8::from(larp_shader::emit::amd_plain_branches_enabled()),
             u8::from(larp_shader::emit::cbv_sentinel_on()),
+            // RDNA 2 (RX 6000) vs newer Radeon: the default kill policy differs by generation
+            // even when the environment is identical (upstream 48f5910 via VIctory Bogdy).
+            u8::from(larp_shader::emit::host_is_rdna2()),
         ]);
         hash.update(&larp_shader::emit::host_float_bits().to_le_bytes());
         // So are the switches a translation reads: without them here a
@@ -104,6 +107,13 @@ fn build() -> &'static [u8; 32] {
         // it takes no program, so the keys of other hosts stay as they were.
         if let Some(value) = larp_shader::emit::no_live_quads_key() {
             hash.update(b"LARP_NO_LIVE_QUADS=");
+            hash.update(value.as_bytes());
+            hash.update(&[0]);
+        }
+        // And `LARP_KILLS_GO_ON` as it comes out on this host: nothing where `LARP_NO_LIVE_QUADS`
+        // takes no program or this is not an AMD card under Windows ([`kills_go_on_key`]).
+        if let Some(value) = larp_shader::emit::kills_go_on_key() {
+            hash.update(b"LARP_KILLS_GO_ON=");
             hash.update(value.as_bytes());
             hash.update(&[0]);
         }

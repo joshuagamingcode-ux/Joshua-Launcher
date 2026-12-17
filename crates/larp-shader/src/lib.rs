@@ -128,6 +128,7 @@ pub fn aux_sources() -> &'static [&'static str] {
 /// what a kept translation was made with.
 pub const SWITCHES: &[&str] = &[
     "LARP_AMD_CBV_SENTINEL",
+    "LARP_AMD_HANG_GUARD",
     "LARP_AMD_PLAIN_BRANCHES",
     "LARP_BVH_FENCES",
     "LARP_CMP_SAMPLER_FIX",
