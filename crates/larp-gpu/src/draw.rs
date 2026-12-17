@@ -4266,6 +4266,12 @@ impl State {
     /// (`DispatchX` with the hardware's `USE_THREAD_DIMENSIONS`), else
     /// thread groups.
     pub(crate) fn dispatch(&mut self, list: &HostList, x: u32, y: u32, z: u32, threads: bool) {
+        // No thread group (in threads too: 0 threads are 0 groups): nothing runs.
+        if crate::emptywork::dispatch_is_empty([x, y, z])
+            && crate::emptywork::skip(list, crate::emptywork::Kind::Dispatch)
+        {
+            return;
+        }
         if crate::pipeline::is_skipped(self.pipeline as This) {
             DROPPED.fetch_add(1, Ordering::Relaxed);
             #[cfg(feature = "diagnostics")]
@@ -5126,6 +5132,9 @@ impl State {
     /// programs are one-dimensional).
     pub(crate) fn dispatch_mesh(&mut self, list: &HostList, x: u32) {
         if self.masked_out() {
+            return;
+        }
+        if x == 0 && crate::emptywork::skip(list, crate::emptywork::Kind::Mesh) {
             return;
         }
         // More than 65,535 groups in a dimension is undefined on the host
@@ -6506,6 +6515,12 @@ impl State {
         if self.masked_out() {
             return;
         }
+        // No vertex or no instance: nothing runs (`LARP_SKIP_EMPTY_DRAWS`, AMD, off).
+        if crate::emptywork::draw_is_empty(vertices, instances)
+            && crate::emptywork::skip(list, crate::emptywork::Kind::Draw)
+        {
+            return;
+        }
         #[cfg(feature = "diagnostics")]
         self.trace("draw", vertices, first);
         if crate::hudless::wanted() {
@@ -6812,6 +6827,11 @@ impl State {
         first_instance: u32,
     ) {
         if self.masked_out() {
+            return;
+        }
+        if crate::emptywork::draw_is_empty(indices, instances)
+            && crate::emptywork::skip(list, crate::emptywork::Kind::Draw)
+        {
             return;
         }
         #[cfg(feature = "diagnostics")]
