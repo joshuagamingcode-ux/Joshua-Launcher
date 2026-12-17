@@ -26,7 +26,7 @@ pub(super) fn larp_takes(size: (u32, u32)) -> bool {
     LARP_SIZES.contains(&size)
 }
 /// `LARP_UPSCALER_SCALE` of each of [`PROFILES`] (`""`: the title's own upscaler).
-const PROFILE_SCALES: [&str; 6] = ["", "0.667", "0.58", "0.5", "0.333", "1"];
+const PROFILE_SCALES: [&str; 7] = ["", "0.667", "0.58", "0.5", "0.333", "1", "0.77"];
 /// The prefix of the settings the launcher passes on from what is typed in.
 const PREFIX: &str = "LARP_";
 
@@ -117,13 +117,14 @@ pub(super) struct Choices {
 pub(super) const CONTROLS_MODES: [(&str, &str); 3] =
     [("auto", "Auto (controller or mouse)"), ("mnk", "Mouse & keyboard"), ("pad", "Controller only")];
 
-pub(super) const PROFILES: [(&str, &str); 6] = [
+pub(super) const PROFILES: [(&str, &str); 7] = [
     ("off", "Game's own upscaler"),
     ("quality", "Quality (1440p to 4K)"),
     ("balanced", "Balanced (1270p to 4K)"),
     ("performance", "Performance (1080p to 4K)"),
     ("ultra-performance", "Ultra Performance (720p to 4K)"),
     ("native", "Native (100% Native AA)"),
+    ("ultra-quality", "Ultra Quality (1970p to 4K)"),
 ];
 /// The frame-rate caps larp's `LARP_FRAME_RATE` takes, as frame intervals.
 pub(super) const CAPS: [(&str, &str); 6] = [
@@ -508,9 +509,11 @@ impl Choices {
             _ => {}
         }
         if self.fsr != 0 {
-            // PROFILES: 1 quality, 2 balanced, 3 performance, 4 ultra performance, 5 native.
+            // PROFILES: 1 quality, 2 balanced, 3 performance, 4 ultra performance, 5 native,
+            // 6 ultra quality.
             match set("upscaler_mode") {
-                Some("quality" | "ultra quality") => self.fsr = 1,
+                Some("ultra quality") => self.fsr = 6,
+                Some("quality") => self.fsr = 1,
                 Some("balanced") => self.fsr = 2,
                 Some("performance") => self.fsr = 3,
                 Some("ultra performance") => self.fsr = 4,
