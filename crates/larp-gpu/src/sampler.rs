@@ -54,7 +54,7 @@ impl Fields {
             AddressW: D3D12_TEXTURE_ADDRESS_MODE(self.address[2] as i32),
             MipLODBias: self.bias,
             MaxAnisotropy: if aniso {
-                self.anisotropy.clamp(1, 16)
+                raised_anisotropy(reduction << 7 | filter, self.anisotropy).clamp(1, 16)
             } else {
                 1
             },
@@ -105,9 +105,93 @@ pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
     .host()
 }
 
+/// `LARP_ANISOTROPY` (or the settings file's `anisotropy`): a sampler the title made plain
+/// anisotropic filters with at least N (2 to 16). Unset, `0` or another value: the title's own.
+/// Ported from VIctory Bogdy 2.4.0.
+fn min_anisotropy() -> u32 {
+    static AT_LEAST: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *AT_LEAST.get_or_init(|| {
+        let at_least = parse_anisotropy(std::env::var("LARP_ANISOTROPY").ok().as_deref());
+        if at_least > 0 {
+            tracing::info!(at_least, "samplers: plain anisotropic samplers filter with at least this (LARP_ANISOTROPY)");
+        }
+        at_least
+    })
+}
+
+fn parse_anisotropy(text: Option<&str>) -> u32 {
+    text.map(str::trim)
+        .and_then(|t| t.trim_end_matches(['x', 'X']).parse::<u32>().ok())
+        .filter(|n| (2..=16).contains(n))
+        .unwrap_or(0)
+}
+
+/// [`min_anisotropy`] applied to a plain anisotropic filter: `at_least` 0 leaves it alone.
+fn raised_anisotropy_with(filter: u32, anisotropy: u32, at_least: u32) -> u32 {
+    const PLAIN_ANISOTROPIC: [u32; 2] = [0x55, 0x54];
+    if at_least == 0 || !PLAIN_ANISOTROPIC.contains(&filter) {
+        return anisotropy;
+    }
+    anisotropy.max(at_least).min(16)
+}
+
+fn raised_anisotropy(filter: u32, anisotropy: u32) -> u32 {
+    raised_anisotropy_with(filter, anisotropy, min_anisotropy())
+}
+
+/// `LARP_MIP_BIAS`: a numeric offset (e.g. `-0.5`) added to the LOD bias of the samplers the
+/// title makes, for testing sharper textures; unset or `0` keeps the console's bias. Comparison,
+/// minimum/maximum reduction, point and flat-LOD-range samplers keep their bias. Ported from
+/// VIctory Bogdy 2.4.0.
+fn mip_bias_offset() -> Option<f32> {
+    static OFFSET: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
+    *OFFSET.get_or_init(|| {
+        let offset = parse_mip_bias(std::env::var("LARP_MIP_BIAS").ok().as_deref())?;
+        tracing::info!(offset, "samplers: LARP_MIP_BIAS shifts the LOD bias of title samplers");
+        Some(offset)
+    })
+}
+
+fn parse_mip_bias(text: Option<&str>) -> Option<f32> {
+    let v = text?.trim().parse::<f32>().ok().filter(|v| v.is_finite())?;
+    let v = v.clamp(-16.0, 16.0);
+    (v != 0.0).then_some(v)
+}
+
+/// A title sampler with [`mip_bias_offset`] added to its bias where that is defined; every
+/// other field is as it was.
+pub(crate) fn adjust(desc: D3D12_SAMPLER_DESC) -> D3D12_SAMPLER_DESC {
+    match mip_bias_offset() {
+        Some(offset) => {
+            adjust_with(desc, offset)
+        }
+        None => desc,
+    }
+}
+
+fn adjust_with(mut desc: D3D12_SAMPLER_DESC, offset: f32) -> D3D12_SAMPLER_DESC {
+    // (Same exclusions as Bogdy's `mip_bias.rs`: comparison, reduction, point and
+    // flat LOD range samplers keep the bias the title gave them.)
+    if offset == 0.0 {
+        return desc;
+    }
+    let filter = desc.Filter.0;
+    let reduction = (filter >> 7) & 3;
+    let point = filter & 0x40 == 0 && filter & 0x14 == 0;
+    if reduction != 0 || desc.ComparisonFunc != D3D12_COMPARISON_FUNC_NEVER || desc.MinLOD >= desc.MaxLOD || point {
+        return desc;
+    }
+    let bias = if desc.MipLODBias.is_nan() { 0.0 } else { desc.MipLODBias };
+    let now = (bias + offset).clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX);
+    if now != desc.MipLODBias {
+        desc.MipLODBias = now;
+    }
+    desc
+}
+
 #[cfg(test)]
 mod tests {
-    use super::console;
+    use super::{adjust_with, console, parse_anisotropy, parse_mip_bias, raised_anisotropy_with};
 
     #[test]
     fn console_combines_the_two_bias_words() {
@@ -125,6 +209,54 @@ mod tests {
             words[12] = secondary.to_bits();
             assert_eq!(console(&words).MipLODBias, expected);
         }
+    }
+
+    #[test]
+    fn mip_bias_switch_parses_numbers_and_keeps_special_samplers() {
+        assert_eq!(parse_mip_bias(None), None);
+        assert_eq!(parse_mip_bias(Some("")), None);
+        assert_eq!(parse_mip_bias(Some("0")), None);
+        assert_eq!(parse_mip_bias(Some("nonsense")), None);
+        assert_eq!(parse_mip_bias(Some("NaN")), None);
+        assert_eq!(parse_mip_bias(Some("auto")), None);
+        assert_eq!(parse_mip_bias(Some("-0.5")), Some(-0.5));
+        assert_eq!(parse_mip_bias(Some(" 99 ")), Some(16.0));
+        let mut words = [0; 27];
+        words[1..=3].copy_from_slice(&[1, 1, 2]); // bilinear, linear mips
+        words[10] = 16.0f32.to_bits();
+        words[11] = (-0.25f32).to_bits();
+        let plain = console(&words);
+        let shifted = adjust_with(plain, -0.5);
+        assert_eq!(shifted.MipLODBias, -0.75);
+        // Comparison, reduction, point and flat LOD samplers keep their own bias.
+        words[16] = 4;
+        assert_eq!(adjust_with(console(&words), -0.5).MipLODBias, -0.25);
+        words[16] = 0;
+        words[5] = 1; // minimum reduction
+        assert_eq!(adjust_with(console(&words), -0.5).MipLODBias, -0.25);
+        words[5] = 0;
+        words[1..=3].copy_from_slice(&[0, 0, 0]); // point
+        assert_eq!(adjust_with(console(&words), -0.5).MipLODBias, -0.25);
+    }
+
+    #[test]
+    fn anisotropy_switch_raises_only_plain_anisotropic_samplers() {
+        assert_eq!(parse_anisotropy(None), 0);
+        assert_eq!(parse_anisotropy(Some("1")), 0);
+        assert_eq!(parse_anisotropy(Some("8x")), 8);
+        assert_eq!(parse_anisotropy(Some("16")), 16);
+        assert_eq!(parse_anisotropy(Some("99")), 0);
+        assert_eq!(raised_anisotropy_with(0x55, 2, 8), 8);
+        assert_eq!(raised_anisotropy_with(0x54, 16, 8), 16);
+        assert_eq!(raised_anisotropy_with(0x55, 2, 0), 2);
+        assert_eq!(raised_anisotropy_with(0x15, 2, 8), 2); // plain bilinear, linear mips
+        assert_eq!(raised_anisotropy_with(0x155, 2, 8), 2); // reduction sampler
+        let mut words = [0; 27];
+        words[1] = 3;
+        words[2] = 3;
+        words[13] = 2;
+        assert_eq!(console(&words).MaxAnisotropy, 2);
+        assert_eq!(raised_anisotropy_with(0x55, 2, 16), 16);
     }
 
     #[test]
