@@ -190,7 +190,7 @@ static READ_IDENTITY: OnceLock<[u8; 32]> = OnceLock::new();
 /// and why the folder was not read, and what it holds ([`READ_IDENTITY`]).
 pub(crate) fn identity() -> [u8; 32] {
     let mut hash = blake3::Hasher::new();
-    hash.update(&[u8::from(switched_off())]);
+    hash.update(&[u8::from(switched_off()), u8::from(shadow_tile_merge_on())]);
     // The hashes `read` leaves to the translated game shaders.
     let native = std::env::var("LARP_NATIVE_SHADERS").unwrap_or_default();
     let mut native: Vec<&str> = native.split_ascii_whitespace().collect();
@@ -226,7 +226,7 @@ fn folder_identity(dir: &Path) -> [u8; 32] {
         hash.update(bytes);
     };
     part(dir.as_os_str().as_encoded_bytes());
-    for sub in ["", "heap-2097152", "nvidia-od", "nvidia-od/heap-2097152"] {
+    for sub in ["", "heap-2097152", "nvidia-od", "nvidia-od/heap-2097152", "shadow-merge"] {
         let at = if sub.is_empty() { dir.to_path_buf() } else { dir.join(sub) };
         let Ok(entries) = std::fs::read_dir(&at) else {
             part(format!("{sub}: none").as_bytes());
@@ -337,6 +337,21 @@ pub fn open() -> Result<(), String> {
 /// replacement from one that does not without moving the folder.
 fn switched_off() -> bool {
     std::env::var("LARP_SHADER_REPLACE").is_ok_and(|v| off_value(&v))
+}
+
+/// `LARP_SHADOW_TILE_MERGE=1` (`on`, `true`, `yes`): the local RT shadow tile pass
+/// (`07c93bfb77fecebb`, CS_TraceShadowRays_Full) reads the `shadow-merge` variant, where its
+/// two Wave32 halves decide the 8x8 tile together instead of only the first half doing so.
+/// Ported from VIctory Bogdy 2.4.0 (skuza-oss/vodka PR #2460 by hodenbaer).
+fn shadow_tile_merge_on() -> bool {
+    shadow_tile_merge_requested(std::env::var("LARP_SHADOW_TILE_MERGE").ok().as_deref())
+}
+
+fn shadow_tile_merge_requested(value: Option<&str>) -> bool {
+    matches!(
+        value.map(|v| v.trim().to_ascii_lowercase()).as_deref(),
+        Some("1" | "on" | "true" | "yes")
+    )
 }
 
 /// Whether a `LARP_SHADER_REPLACE` value is an off value: `0`, `off` or
@@ -583,6 +598,14 @@ fn read(dir: &Path) -> Result<HashMap<(String, &'static str), File>, String> {
             tracing::warn!(file = %path.display(), "shader replacement interface refused: {why}");
         }
     }
+    if shadow_tile_merge_on() {
+        let (swapped, refused_here) = swap_in_variant(dir, "shadow-merge", &mut files);
+        refused += refused_here;
+        tracing::info!(
+            swapped,
+            "shader replacements: the shadow-merge form of the local RT shadow tile pass is used (LARP_SHADOW_TILE_MERGE)"
+        );
+    }
     attach_variants(dir, &mut files, &mut refused);
     REFUSED.fetch_add(refused, Relaxed);
     tracing::info!(
@@ -633,6 +656,38 @@ fn compact(
 
 /// A variant inherits the portable file's interface and structure views.
 /// Only installed replacements qualify, so removing one also removes its variant.
+/// The programs of `dir\<folder>` take the place of the same programs read from `dir`, with the
+/// structure views, heap line and interface of the usual ones (how many swapped, how many refused).
+fn swap_in_variant(
+    dir: &Path,
+    folder: &str,
+    files: &mut HashMap<(String, &'static str), File>,
+) -> (usize, u64) {
+    let Ok(entries) = std::fs::read_dir(dir.join(folder)) else {
+        return (0, 0);
+    };
+    let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+    paths.sort();
+    let (mut swapped, mut refused) = (0, 0);
+    for path in paths {
+        match load(&path) {
+            Ok((key, mut form)) => {
+                let Some(usual) = files.get_mut(&key) else { continue };
+                form.views.clone_from(&usual.views);
+                form.interface.clone_from(&usual.interface);
+                form.heap = usual.heap;
+                *usual = form;
+                swapped += 1;
+            }
+            Err(why) => {
+                refused += 1;
+                tracing::warn!(file = %path.display(), "shader replacement refused: {why}; the usual form is used");
+            }
+        }
+    }
+    (swapped, refused)
+}
+
 fn attach_variants(dir: &Path, files: &mut HashMap<(String, &'static str), File>, refused: &mut u64) {
     for file in files.values_mut() {
         let fname = file
@@ -1533,9 +1588,19 @@ mod tests {
 
 #[cfg(test)]
 mod env_tests {
-    use super::{named_folder, off_value};
+    use super::{named_folder, off_value, shadow_tile_merge_requested};
     use std::ffi::OsStr;
     use std::path::PathBuf;
+
+    #[test]
+    fn shadow_tile_merge_is_asked_for_by_its_on_words_only() {
+        for v in [Some("1"), Some("on"), Some(" TRUE "), Some("yes")] {
+            assert!(shadow_tile_merge_requested(v), "{v:?} turns it on");
+        }
+        for v in [None, Some(""), Some("0"), Some("off"), Some("2")] {
+            assert!(!shadow_tile_merge_requested(v), "{v:?} leaves it off");
+        }
+    }
 
     #[test]
     fn the_off_values_are_read_whatever_their_case_and_spaces() {
