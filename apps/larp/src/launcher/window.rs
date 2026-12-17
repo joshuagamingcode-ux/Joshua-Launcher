@@ -1482,7 +1482,10 @@ fn values_for(what: What, c: &Choices, save_profiles: &[ProfileInfo]) -> (Vec<St
             (names, at)
         }
         What::Cap => {
-            let near = |v: &str| matches!((v.parse::<f64>(), c.cap.parse::<f64>()), (Result::Ok(a), Result::Ok(b)) if (a - b).abs() < 0.05);
+            let near = |v: &str| {
+                v.eq_ignore_ascii_case(c.cap.trim())
+                    || matches!((v.parse::<f64>(), c.cap.parse::<f64>()), (Result::Ok(a), Result::Ok(b)) if (a - b).abs() < 0.05)
+            };
             match CAPS.iter().position(|(v, _)| near(v)) {
                 Some(at) => fixed(&CAPS.map(|(_, name)| name), at),
                 None => {
@@ -6840,7 +6843,8 @@ mod tests {
                 "MVFG (3x)",
                 "MVFG (4x)",
                 "MVFG (5x)",
-                "MVFG (6x)"
+                "MVFG (6x)",
+                "Intel XeFG (2x)"
             ]
         );
         let nv = Choices::default_for(Some(GpuVendor::Nvidia));
@@ -6859,7 +6863,8 @@ mod tests {
                 "MVFG (3x)",
                 "MVFG (4x)",
                 "MVFG (5x)",
-                "MVFG (6x)"
+                "MVFG (6x)",
+                "Intel XeFG (2x)"
             ]
         );
         // Each DLSS FG entry picks its multiplier and shows as picked.

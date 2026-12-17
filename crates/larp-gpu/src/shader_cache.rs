@@ -18,13 +18,88 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use larp_pipeline::{Cache, Converter};
-use larp_shader::emit::{HostShader, StaticSampler, UserData};
+use larp_shader::emit::{HostShader, StaticSampler, Strips, UserData, postfx_strips_for, with_postfx_strips};
 use larp_shader::resource::RootIndexedView;
 use larp_shader::{HwStage, RootType};
 
 static CACHE: OnceLock<Cache> = OnceLock::new();
 static HITS: AtomicU64 = AtomicU64::new(0);
 static MISSES: AtomicU64 = AtomicU64::new(0);
+
+/// Screen effects kept as the settings asked (`true`, the title's own look) or left out
+/// of the translations that draw them. The postfx strips are chosen before the first
+/// translation and key the cache (their bits are in [`build`]).
+static KEEP_DEPTH_OF_FIELD: AtomicBool = AtomicBool::new(true);
+static KEEP_VIGNETTE: AtomicBool = AtomicBool::new(true);
+static KEEP_DARK_EDGES: AtomicBool = AtomicBool::new(true);
+static KEEP_HEAT_HAZE: AtomicBool = AtomicBool::new(true);
+static POSTFX_ASKED: OnceLock<Strips> = OnceLock::new();
+
+fn ask_postfx(keep: &AtomicBool, kept: bool, row: &str, left_out: fn(Strips) -> bool) {
+    keep.store(kept, Ordering::Relaxed);
+    if let Some(&asked) = POSTFX_ASKED.get()
+        && left_out(asked) == kept
+    {
+        tracing::warn!(
+            row,
+            kept,
+            "screen effects: asked after the first translation, it takes effect at the next start"
+        );
+    }
+}
+
+/// Keeps or leaves out the title's depth of field (`LARP_DEPTH_OF_FIELD`).
+pub fn ask_depth_of_field(kept: bool) {
+    ask_postfx(&KEEP_DEPTH_OF_FIELD, kept, "depth_of_field", |s| s.dof);
+}
+
+/// Keeps or leaves out the final composite's vignette (`LARP_VIGNETTE`).
+pub fn ask_vignette(kept: bool) {
+    ask_postfx(&KEEP_VIGNETTE, kept, "vignette", |s| s.vignette);
+}
+
+/// Keeps or leaves out the dark screen edges' gradient (`LARP_DARK_EDGES`).
+pub fn ask_dark_edges(kept: bool) {
+    ask_postfx(&KEEP_DARK_EDGES, kept, "dark_edges", |s| s.gradient);
+}
+
+/// Keeps or leaves out heat haze shimmer (`LARP_HEAT_HAZE`).
+pub fn ask_heat_haze(kept: bool) {
+    ask_postfx(&KEEP_HEAT_HAZE, kept, "heat_haze", |s| s.heat_haze);
+}
+
+/// Effects left out, read once before the first translation; says them then when any is.
+fn postfx_asked() -> Strips {
+    *POSTFX_ASKED.get_or_init(|| {
+        let asked = Strips {
+            vignette: !KEEP_VIGNETTE.load(Ordering::Relaxed),
+            gradient: !KEEP_DARK_EDGES.load(Ordering::Relaxed),
+            dof: !KEEP_DEPTH_OF_FIELD.load(Ordering::Relaxed),
+            heat_haze: !KEEP_HEAT_HAZE.load(Ordering::Relaxed),
+        };
+        if asked.any() {
+            tracing::info!(
+                depth_of_field = !asked.dof,
+                vignette = !asked.vignette,
+                dark_edges = !asked.gradient,
+                heat_haze = !asked.heat_haze,
+                "screen effects left out (F10 depth_of_field / vignette / dark_edges / heat_haze, \
+                 LARP_DEPTH_OF_FIELD / LARP_VIGNETTE / LARP_DARK_EDGES / LARP_HEAT_HAZE = 0): the \
+                 programs they change are translated without them"
+            );
+        }
+        asked
+    })
+}
+
+/// The strips that change `container`, as asked at the first translation.
+fn postfx_strips(container: &[u8]) -> Strips {
+    let asked = postfx_asked();
+    if !asked.any() {
+        return Strips::default();
+    }
+    postfx_strips_for(container, asked)
+}
 
 /// Keeps translated shaders in `dir` from now on.
 pub fn use_shader_cache(dir: PathBuf) {
@@ -119,6 +194,14 @@ fn build() -> &'static [u8; 32] {
         }
         // And which clean-up passes ran over the translated code.
         hash.update(&larp_shader::emit::shader_opt().to_le_bytes());
+        // And the screen effects left out of the translations (postfx strips).
+        let strips = postfx_asked();
+        hash.update(&[
+            u8::from(strips.vignette),
+            u8::from(strips.gradient),
+            u8::from(strips.dof),
+            u8::from(strips.heat_haze),
+        ]);
         *hash.finalize().as_bytes()
     })
 }
@@ -126,7 +209,17 @@ fn build() -> &'static [u8; 32] {
 /// The translation of a console shader container, from the cache when
 /// there is one.
 pub(crate) fn host_shader(container: &[u8]) -> Result<HostShader, String> {
-    let translate = |c: &[u8]| larp_shader::emit::translate(c).map_err(|e| e.to_string());
+    let translate = |c: &[u8]| {
+        let strips = postfx_strips(c);
+        let out = with_postfx_strips(strips, || larp_shader::emit::translate(c)).map_err(|e| e.to_string());
+        if strips.any() {
+            match &out {
+                Err(e) => tracing::warn!(entry = "shader.dxil", ?strips, error = %e, "screen effects left out: a program does not translate without them"),
+                Ok(_) => tracing::debug!(entry = "shader.dxil", ?strips, "screen effects left out of this program"),
+            }
+        }
+        out
+    };
     translation(container, "shader.dxil", translate)
 }
 
@@ -134,7 +227,10 @@ pub(crate) fn host_shader(container: &[u8]) -> Result<HostShader, String> {
 /// (`larp_shader::emit::translate_quad_masked`), from the cache when there
 /// is one: an entry of its own, beside the program's translation.
 pub(crate) fn host_shader_quad_masked(container: &[u8]) -> Result<HostShader, String> {
-    let translate = |c: &[u8]| larp_shader::emit::translate_quad_masked(c).map_err(|e| e.to_string());
+    let translate = |c: &[u8]| {
+        let strips = postfx_strips(c);
+        with_postfx_strips(strips, || larp_shader::emit::translate_quad_masked(c)).map_err(|e| e.to_string())
+    };
     translation(container, "shader-quad-mask.dxil", translate)
 }
 
