@@ -45,14 +45,13 @@ El objetivo de ajuste en un RX 9060 XT es **≥30 fps reales / 60 mostrados** co
 base están en [docs/bench-2026-12-06.md](docs/bench-2026-12-06.md) y las de la fase de rendimiento en
 [docs/bench-2026-12-17-rendimiento.md](docs/bench-2026-12-17-rendimiento.md).
 
-- **Shaders de reemplazo optimizados:** el conjunto incluye los reemplazos optimizados del conjunto `replace`
-  de VIctory Bogdy 2.4.0: sombras solares en cascada con un port estructurado (`CS_ShadowRenderTiledCascades`,
-  de 1,97 a 0,34 ms por fotograma en la RX 9060 XT), sondas GI en pantalla, reproyección temporal de GI,
-  máscaras de material, PBR diferido, terreno, follaje, pelo, nubes, niebla volumétrica, composición del
-  desenfoque de fondo, iluminación por mosaicos y variantes de malla de peatones. En una escena de calle con
-  ~7.000 dibujos por fotograma (1440p, FSR 4.1.2 Calidad mejorada 0.73, XeFG 2x), el trabajo de la cola gráfica
-  baja de **27,9 a 24,7 ms por fotograma** (−3,2 ms, −12 %) y el uso de GPU con el tope de 30 fps pasa de ~94 % a
-  ~84 %; en una vista limitada por GPU se pasa de 29,7 fps de media a 30,0 fps estables.
+- **Shaders de reemplazo optimizados:** el conjunto incluye 18 reemplazos optimizados del conjunto `replace`
+  de VIctory Bogdy 2.4.0 (sondas GI en pantalla, SSS y temporal, máscaras de material, PBR diferido, terreno,
+  follaje, pelo, nubes, niebla volumétrica, composición del desenfoque de fondo, mallas de peatones, etc.) y las
+  sombras solares en cascada con un port estructurado (`CS_ShadowRenderTiledCascades`, de 1,97 a 0,34 ms por
+  fotograma en la RX 9060 XT). En una escena de calle con ~7.000 dibujos por fotograma (1440p, FSR 4.1.2
+  Calidad mejorada 0.73, XeFG 2x), el trabajo de la cola gráfica baja de **27,9 a 26,2 ms por fotograma**
+  (−1,7 ms, −6 %); en una vista limitada por GPU se pasa de 29,7 fps de media a 30,0 fps estables.
 - **Memoria virtual:** 32 GB o más. El lanzador la comprueba y ofrece configurarla; con menos, el juego puede
   ralentizarse o cerrarse en zonas densas y deja de conservar pipelines en caché entre inicios.
 
