@@ -41,8 +41,20 @@ herramientas y trabajo de rendimiento AMD en **un solo programa, `JoshuaLauncher
 ## Rendimiento
 
 El objetivo de ajuste en un RX 9060 XT es **≥30 fps reales / 60 mostrados** con el perfil **Calidad mejorada
-(0.73)** en zonas de tráfico y policía, con la GPU trabajando al 90–98 %. Las pruebas de referencia del motor
-base están en [docs/bench-2026-12-06.md](docs/bench-2026-12-06.md).
+(0.73)** en zonas de tráfico y policía, con margen de GPU para los picos. Las pruebas de referencia del motor
+base están en [docs/bench-2026-12-06.md](docs/bench-2026-12-06.md) y las de la fase de rendimiento en
+[docs/bench-2026-12-17-rendimiento.md](docs/bench-2026-12-17-rendimiento.md).
+
+- **Shaders de reemplazo optimizados:** el conjunto incluye los reemplazos optimizados del conjunto `replace`
+  de VIctory Bogdy 2.4.0: sombras solares en cascada con un port estructurado (`CS_ShadowRenderTiledCascades`,
+  de 1,97 a 0,34 ms por fotograma en la RX 9060 XT), sondas GI en pantalla, reproyección temporal de GI,
+  máscaras de material, PBR diferido, terreno, follaje, pelo, nubes, niebla volumétrica, composición del
+  desenfoque de fondo, iluminación por mosaicos y variantes de malla de peatones. En una escena de calle con
+  ~7.000 dibujos por fotograma (1440p, FSR 4.1.2 Calidad mejorada 0.73, XeFG 2x), el trabajo de la cola gráfica
+  baja de **27,9 a 24,7 ms por fotograma** (−3,2 ms, −12 %) y el uso de GPU con el tope de 30 fps pasa de ~94 % a
+  ~84 %; en una vista limitada por GPU se pasa de 29,7 fps de media a 30,0 fps estables.
+- **Memoria virtual:** 32 GB o más. El lanzador la comprueba y ofrece configurarla; con menos, el juego puede
+  ralentizarse o cerrarse en zonas densas y deja de conservar pipelines en caché entre inicios.
 
 Ajustes que más ayudan cuando baja el rendimiento:
 
@@ -51,12 +63,16 @@ Ajustes que más ayudan cuando baja el rendimiento:
 3. Desactivar **desenfoque de fondo** o **bruma de calor**; la viñeta y los bordes oscuros apenas cambian
    el coste de GPU.
 
+Sobre escalado: en la RX 9060 XT el pase de **FSR 4.1.2** cuesta ~1,2 ms por fotograma real a 1440p y el de
+**FSR 3.1** ~0,8 ms; el uso total de GPU con FSR 3.1 fue parecido, así que FSR 4 sigue siendo el predeterminado
+por su nitidez. Si necesitas margen, prueba FSR 3.1 o un perfil de escala inferior.
+
 ## Requisitos
 
 - Windows 10/11 de 64 bits.
 - Tu propia copia de la versión Xbox Series del juego (compilación 1.0.2.1).
 - GPU AMD Radeon recomendada (probado en RX 9060 XT 16 GB); también funciona en otras GPU D3D12.
-- 16 GB de RAM o más.
+- 16 GB de RAM o más (32 GB recomendados) y memoria virtual de Windows de 32 GB o más.
 
 ## Inicio rápido
 
@@ -136,7 +152,8 @@ copia a `bundle\mods\JoshuaMenu.asi`.
 
 ## Estado
 
-Versión actual del proyecto: **1.2.1** (mantenimiento; incluye todo lo de la 1.2.0 y el renombrado interno de
-crates). Incluye fidelidad gráfica, los efectos opcionales con variantes rápidas del pase final, la densidad de
-multitud y tráfico, Joshua Menu (F2), la apertura con mando y la limpieza del menú F10. Las notas de versión se
-publican en español; consulta [docs/releases.md](docs/releases.md).
+Versión actual del proyecto: **1.3.0** (incluye todo lo de la 1.2.1 y la 1.2.0, los cambios de fidelidad y el
+bloque de rendimiento en ciudad con los shaders de reemplazo optimizados). Incluye fidelidad gráfica, los efectos
+opcionales con variantes rápidas del pase final, la densidad de multitud y tráfico, Joshua Menu (F2), la apertura
+con mando y la limpieza del menú F10. Las notas de versión se publican en español; consulta
+[docs/releases.md](docs/releases.md).
