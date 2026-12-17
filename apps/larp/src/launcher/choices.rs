@@ -26,7 +26,7 @@ pub(super) fn larp_takes(size: (u32, u32)) -> bool {
     LARP_SIZES.contains(&size)
 }
 /// `LARP_UPSCALER_SCALE` of each of [`PROFILES`] (`""`: the title's own upscaler).
-const PROFILE_SCALES: [&str; 8] = ["", "0.667", "0.58", "0.5", "0.333", "1", "0.77", "0.75"];
+const PROFILE_SCALES: [&str; 8] = ["", "1", "0.77", "0.73", "0.667", "0.58", "0.5", "0.333"];
 /// The prefix of the settings the launcher passes on from what is typed in.
 const PREFIX: &str = "LARP_";
 
@@ -119,13 +119,13 @@ pub(super) const CONTROLS_MODES: [(&str, &str); 3] =
 
 pub(super) const PROFILES: [(&str, &str); 8] = [
     ("off", "Game's own upscaler"),
+    ("native", "Native (100% Native AA)"),
+    ("ultra-quality", "Ultra Quality (1970p to 4K)"),
+    ("enhanced-quality", "Enhanced Quality (0.73)"),
     ("quality", "Quality (1440p to 4K)"),
     ("balanced", "Balanced (1270p to 4K)"),
     ("performance", "Performance (1080p to 4K)"),
     ("ultra-performance", "Ultra Performance (720p to 4K)"),
-    ("native", "Native (100% Native AA)"),
-    ("ultra-quality", "Ultra Quality (1970p to 4K)"),
-    ("ultra-quality-1080p", "Ultra Quality 1080p (1920x1080 to 1440p)"),
 ];
 /// The frame-rate caps larp's `LARP_FRAME_RATE` takes, as frame intervals.
 pub(super) const CAPS: [(&str, &str); 6] = [
@@ -308,7 +308,7 @@ impl Choices {
             self.nvidia = false;
             // RDNA 4 (RX 9060 XT and up) runs FSR 4 on its FP8 units: FSR 4 at
             // Quality is the default. FSR 3.1 stays a choice in the menu.
-            self.fsr = 1;
+            self.fsr = 4;
             self.fsr4 = true;
             self.dlss = false;
             self.xess = false;
@@ -504,23 +504,22 @@ impl Choices {
                     self.dlss = up == "dlss";
                 }
                 if self.fsr == 0 {
-                    self.fsr = 1;
+                    self.fsr = 4;
                 }
             }
             _ => {}
         }
         if self.fsr != 0 {
-            // PROFILES: 1 quality, 2 balanced, 3 performance, 4 ultra performance, 5 native,
-            // 6 ultra quality 0.77, 7 ultra quality 1080p 0.75. The game names the last two
-            // alike (`ultra quality`): keep 7 while the game names it.
+            // PROFILES: 1 native, 2 ultra quality, 3 enhanced quality (0.73), 4 quality,
+            // 5 balanced, 6 performance, 7 ultra performance.
             match set("upscaler_mode") {
-                Some("ultra quality") if self.fsr != 7 => self.fsr = 6,
-                Some("ultra quality") => {}
-                Some("quality") => self.fsr = 1,
-                Some("balanced") => self.fsr = 2,
-                Some("performance") => self.fsr = 3,
-                Some("ultra performance") => self.fsr = 4,
-                Some("native") => self.fsr = 5,
+                Some("native") => self.fsr = 1,
+                Some("ultra quality") => self.fsr = 2,
+                Some("enhanced quality") => self.fsr = 3,
+                Some("quality") => self.fsr = 4,
+                Some("balanced") => self.fsr = 5,
+                Some("performance") => self.fsr = 6,
+                Some("ultra performance") => self.fsr = 7,
                 _ => {}
             }
         }
@@ -845,17 +844,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ultra_quality_1080p_profile_passes_its_scale_and_survives_game_ultra_quality() {
-        assert_eq!(PROFILES[7].0, "ultra-quality-1080p");
-        assert_eq!(PROFILE_SCALES[7], "0.75");
-        let mut c = Choices { fsr: 7, ..Choices::default_for(Some(GpuVendor::Amd)) };
-        c.take_game_settings("upscaler_mode = ultra quality\n");
-        assert_eq!(c.fsr, 7);
+    fn enhanced_quality_profile_is_ordered_by_scale_and_survives_the_game_naming_it() {
+        assert_eq!(PROFILES[3].0, "enhanced-quality");
+        assert_eq!(PROFILE_SCALES[3], "0.73");
+        // The resolutions run from dearest to cheapest: 1, 0.77, 0.73, 0.667, 0.58, 0.5, 0.333.
+        let scales: Vec<f64> = (1..8).map(|i| PROFILE_SCALES[i].parse::<f64>().unwrap()).collect();
+        assert!(scales.windows(2).all(|w| w[0] > w[1]), "{scales:?}");
+        assert_eq!(PROFILES[7].0, "ultra-performance");
+        let mut c = Choices { fsr: 3, ..Choices::default_for(Some(GpuVendor::Amd)) };
+        c.take_game_settings("upscaler_mode = enhanced quality\n");
+        assert_eq!(c.fsr, 3);
         let s = c.settings(false);
-        assert_eq!(s["LARP_UPSCALER_SCALE"], "0.75");
+        assert_eq!(s["LARP_UPSCALER_SCALE"], "0.73");
         // Another game-chosen mode still wins.
         c.take_game_settings("upscaler_mode = quality\n");
-        assert_eq!(c.fsr, 1);
+        assert_eq!(c.fsr, 4);
+        c.take_game_settings("upscaler_mode = ultra quality\n");
+        assert_eq!(c.fsr, 2);
     }
 
     #[test]
@@ -932,7 +937,7 @@ mod tests {
 
         // AMD: FSR, its frame generation at 2x.
         let amd = Choices {
-            fsr: 1,
+            fsr: 4,
             framegen: true,
             cap: "16.667".into(),
             ..Choices::default_for(Some(GpuVendor::Amd))
@@ -969,7 +974,7 @@ mod tests {
         back.take_game_settings(
             "[picture]\nframe_rate = 120\nupscaler = fsr\nupscaler_mode = performance\nframe_generation = off\n",
         );
-        assert_eq!((back.cap.as_str(), back.fsr, back.framegen), ("8.333", 3, false));
+        assert_eq!((back.cap.as_str(), back.fsr, back.framegen), ("8.333", 6, false));
         back.take_game_settings("frame_rate = default\nupscaler = off\n");
         assert_eq!((back.cap.as_str(), back.fsr), ("8.333", 0));
         assert_eq!(super::frame_rate("0.000"), Some("60"));
@@ -1010,7 +1015,7 @@ mod tests {
         def30.settle_then_take("exe=x\ncap_checked=1\n", Some("frame_rate = default\n"));
         assert_eq!(def30.cap, "16.667");
         // On NVIDIA cards, whose frame generation the game's menu picked.
-        let mut nv_back = Choices { fsr: 3, framegen: true, dlss_fg: 3, ..Choices::default_for(Some(GpuVendor::Nvidia)) };
+        let mut nv_back = Choices { fsr: 6, framegen: true, dlss_fg: 3, ..Choices::default_for(Some(GpuVendor::Nvidia)) };
         nv_back.take_game_settings("frame_generation = 2x\nframe_generator = fsr\n");
         assert_eq!(nv_back.dlss_fg, 0);
         nv_back.take_game_settings("frame_generation = 4x\nframe_generator = dlss\n");
@@ -1022,7 +1027,7 @@ mod tests {
 
         // NVIDIA: DLSS and its frame generation at the multiplier chosen.
         let nv = Choices {
-            fsr: 3,
+            fsr: 6,
             framegen: true,
             dlss_fg: 4,
             ..Choices::default_for(Some(GpuVendor::Nvidia))

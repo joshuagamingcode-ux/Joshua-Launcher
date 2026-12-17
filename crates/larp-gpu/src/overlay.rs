@@ -327,22 +327,23 @@ impl Look {
     }
 }
 
-const BACKGROUND: [u8; 3] = [16, 18, 24];
-const BORDER: [u8; 3] = [58, 74, 102];
-const TITLE_BAND: [u8; 3] = [26, 32, 46];
-const SELECTED_BAND: [u8; 3] = [36, 54, 86];
-const RULE: [u8; 3] = [46, 54, 70];
-const MARK: [u8; 3] = [238, 241, 246];
+// Joshua Launcher: matte black, white text and AMD red accents.
+const BACKGROUND: [u8; 3] = [10, 10, 12];
+const BORDER: [u8; 3] = [64, 22, 26];
+const TITLE_BAND: [u8; 3] = [28, 10, 12];
+const SELECTED_BAND: [u8; 3] = [86, 14, 20];
+const RULE: [u8; 3] = [52, 24, 28];
+const MARK: [u8; 3] = [246, 246, 248];
 
 fn tone(tone: Tone) -> [u8; 3] {
     match tone {
-        Tone::Heading => [238, 241, 246],
-        Tone::Text => [214, 220, 230],
-        Tone::Dim => [128, 138, 152],
-        Tone::Value => [146, 210, 255],
-        Tone::Fixed => [228, 182, 100],
-        Tone::Now => [132, 204, 148],
-        Tone::Later => [212, 170, 112],
+        Tone::Heading => [246, 246, 248],
+        Tone::Text => [222, 224, 228],
+        Tone::Dim => [144, 148, 156],
+        Tone::Value => [255, 96, 100],
+        Tone::Fixed => [237, 28, 36],
+        Tone::Now => [210, 214, 220],
+        Tone::Later => [190, 112, 116],
         Tone::Rgb(colour) => colour,
     }
 }

@@ -390,6 +390,7 @@ fn display_choice(target: Target, text: &str) -> String {
         "ultra" => Some("menu.choice.ultra"),
         "native" => Some("menu.choice.native"),
         "ultra quality" => Some("menu.choice.ultra_quality"),
+        "enhanced quality" => Some("menu.choice.enhanced_quality"),
         "quality" => Some("menu.choice.quality"),
         "balanced" => Some("menu.choice.balanced"),
         "performance" => Some("menu.choice.performance"),
@@ -1458,6 +1459,11 @@ mod tests {
             Some(("Ultra Performance".to_owned(), 1.0 / 3.0))
         );
         assert_eq!(scale_from_env("NATIVE"), Some(("NATIVE".to_owned(), 1.0)));
+        assert_eq!(
+            scale_from_env("enhanced quality"),
+            Some(("enhanced quality".to_owned(), 0.73))
+        );
+        assert_eq!(scale_from_env("0.73"), Some(("0.73".to_owned(), 0.73)));
         // A number still works, in range only.
         assert_eq!(scale_from_env("0.75"), Some(("0.75".to_owned(), 0.75)));
         assert_eq!(scale_from_env("0.2"), None);

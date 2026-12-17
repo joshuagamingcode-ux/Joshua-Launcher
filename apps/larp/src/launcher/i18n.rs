@@ -244,6 +244,8 @@ const ES: &[(&str, &str)] = &[
     ("Ray-tracing structures built on the GPU (VICTORY_HW_RT=1); RT-core tracing off for now. Experimental.", "Estructuras de trazado de rayos creadas en la GPU (VICTORY_HW_RT=1); por ahora sin trazado en núcleos RT. Experimental."),
     ("Game's own upscaler", "Escalador del propio juego"),
     ("Quality (1440p to 4K)", "Calidad (1440p a 4K)"),
+    ("Ultra Quality (1970p to 4K)", "Ultra calidad (1970p a 4K)"),
+    ("Enhanced Quality (0.73)", "Calidad mejorada (0.73)"),
     ("Balanced (1270p to 4K)", "Equilibrado (1270p a 4K)"),
     ("Performance (1080p to 4K)", "Rendimiento (1080p a 4K)"),
     ("Ultra Performance (720p to 4K)", "Ultra rendimiento (720p a 4K)"),
