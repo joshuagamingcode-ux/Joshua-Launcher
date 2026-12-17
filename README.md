@@ -136,6 +136,7 @@ copia a `bundle\mods\JoshuaMenu.asi`.
 
 ## Estado
 
-Versión actual del proyecto: **1.2.0**. Incluye fidelidad gráfica, los efectos opcionales con variantes rápidas
-del pase final, la densidad de multitud y tráfico, Joshua Menu (F2), la apertura con mando y la limpieza del
-menú F10. Las notas de versión se publican en español; consulta [docs/releases.md](docs/releases.md).
+Versión actual del proyecto: **1.2.1** (mantenimiento; incluye todo lo de la 1.2.0 y el renombrado interno de
+crates). Incluye fidelidad gráfica, los efectos opcionales con variantes rápidas del pase final, la densidad de
+multitud y tráfico, Joshua Menu (F2), la apertura con mando y la limpieza del menú F10. Las notas de versión se
+publican en español; consulta [docs/releases.md](docs/releases.md).

@@ -10,7 +10,7 @@ Las versiones siguen `MAJOR.MINOR.PATCH`:
 - **MINOR:** funciones nuevas compatibles, como ajustes gráficos, Joshua Menu o perfiles de escalado.
 - **MAJOR:** cambios que rompen la compatibilidad con ajustes, perfiles o caché anteriores.
 
-La versión actual es **1.2.0**, publicada el 17 de diciembre de 2026. Incluye fidelidad gráfica, variantes rápidas del pase final, densidad de multitud y tráfico, Joshua Menu (F2), apertura de menús con mando y la limpieza del menú F10. La versión anterior era la 1.1.0.
+La versión actual es **1.2.1**, publicada el 17 de diciembre de 2026. Es una versión de mantenimiento que incluye todo lo de la **1.2.0** y el renombrado interno de crates (`larp-*` → `joshua-*`) y de la aplicación (`apps/joshua-launcher`); no cambia el comportamiento ni la caché. La versión anterior era la 1.2.0.
 
 ## Qué incluye cada versión
 
@@ -55,6 +55,17 @@ Get-FileHash .\JoshuaLauncher.exe -Algorithm SHA256
 ```
 
 Compara el valor obtenido con el publicado en la nota de la versión.
+
+## Notas de la versión 1.2.1
+
+**Caché: NONE.** Versión de mantenimiento: no cambia shaders, pipelines ni el formato de la caché. Conserva `%LOCALAPPDATA%\JoshuaLauncher\cache`.
+
+- **Renombrado interno de crates:** `larp-core`, `larp-pe`, `larp-loader`, `larp-hle`, `larp-gpu`, `larp-shader`, `larp-formats`, `larp-pipeline`, `larp-game` y `larp-tracy` pasan a `joshua-*`; `rv-coop` pasa a `joshua-coop`; `apps/larp` pasa a `apps/joshua-launcher` (paquete `joshua-launcher`, el ejecutable sigue siendo `JoshuaLauncher.exe`).
+- **Sin cambios funcionales:** incluye todas las novedades y correcciones de la 1.2.0.
+- **Logs y herramientas:** el filtro de diagnóstico pasa a `joshua=debug`; scripts, `xtask`, `tools`, workflows y documentación actualizados.
+- **Política de assets:** añadidas `banner.png` e `icono.ico` como imágenes propias permitidas.
+
+Archivo: `JoshuaLauncher.exe` — 157 635 584 bytes — SHA-256: `25D90CA00B07F2C738F16A535B4141E9A75A441FA67273DA2B4D04758784136E`.
 
 ## Notas de la versión 1.2.0
 
