@@ -31,7 +31,7 @@ if (-not $Program) {
         (Join-Path $root 'JoshuaLauncher.exe')
     ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
-if (-not $Program -or -not (Test-Path $Program)) { throw 'no JoshuaLauncher.exe: build it (cargo build --release -p larp) or pass -Program' }
+if (-not $Program -or -not (Test-Path $Program)) { throw 'no JoshuaLauncher.exe: build it (cargo build --release -p joshua-launcher) or pass -Program' }
 if (-not (Test-Path $Exe)) { throw "no game at $Exe" }
 $here = Split-Path -Parent (Resolve-Path $Program)
 $home_ = Join-Path $env:LOCALAPPDATA 'JoshuaLauncher'

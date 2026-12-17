@@ -11,17 +11,17 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates
-larp-core = { path = "crates/larp-core" }
-larp-pe = { path = "crates/larp-pe" }
-larp-loader = { path = "crates/larp-loader" }
-larp-hle = { path = "crates/larp-hle" }
-larp-gpu = { path = "crates/larp-gpu" }
-larp-shader = { path = "crates/larp-shader" }
-larp-formats = { path = "crates/larp-formats" }
-larp-pipeline = { path = "crates/larp-pipeline" }
-larp-game = { path = "crates/larp-game" }
-larp-tracy = { path = "crates/larp-tracy" }
-rv-coop = { path = "crates/rv-coop" }
+joshua-core = { path = "crates/joshua-core" }
+joshua-pe = { path = "crates/joshua-pe" }
+joshua-loader = { path = "crates/joshua-loader" }
+joshua-hle = { path = "crates/joshua-hle" }
+joshua-gpu = { path = "crates/joshua-gpu" }
+joshua-shader = { path = "crates/joshua-shader" }
+joshua-formats = { path = "crates/joshua-formats" }
+joshua-pipeline = { path = "crates/joshua-pipeline" }
+joshua-game = { path = "crates/joshua-game" }
+joshua-tracy = { path = "crates/joshua-tracy" }
+joshua-coop = { path = "crates/joshua-coop" }
 
 # External crates
 anyhow = "1.0.104"
@@ -40,7 +40,7 @@ iced-x86 = { version = "1.22.0", default-features = false, features = ["std", "d
 # SIMD-accelerated pure-Rust zlib/deflate (Zlib license, runtime AVX2/SSE4.2 dispatch).
 zlib-rs = { version = "0.6.8", default-features = false, features = ["std"] }
 # Immediate-mode UI for Joshua Launcher's overlay (MIT OR Apache-2.0, pure Rust; drawn by
-# larp-gpu's own painter, `rv/paint.rs`).
+# joshua-gpu's own painter, `rv/paint.rs`).
 egui = { version = "=0.33.3", default-features = false, features = ["default_fonts"] }
 walkdir = "2.5.1"
 # Opus decoding for the console's audio decoder (BSD-3-Clause, pure Rust).
@@ -72,18 +72,18 @@ opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
-# Across crates: every title call enters `larp-hle` and crosses into
-# `larp-gpu`, and without this nothing is inlined over that line.
+# Across crates: every title call enters `joshua-hle` and crosses into
+# `joshua-gpu`, and without this nothing is inlined over that line.
 lto = "thin"
 
 # The development build: release code generation plus the `diagnostics`
-# feature (`cargo build --profile diag -p larp --features diagnostics`),
+# feature (`cargo build --profile diag -p joshua-launcher --features diagnostics`),
 # kept in its own folder so it does not evict the plain release build.
 [profile.diag]
 inherits = "release"
 
 # The profiling build: release code generation plus the `tracy` feature
-# (`cargo build --profile tracy -p larp --features tracy`), in its own
+# (`cargo build --profile tracy -p joshua-launcher --features tracy`), in its own
 # folder beside release and diag.
 [profile.tracy]
 inherits = "release"

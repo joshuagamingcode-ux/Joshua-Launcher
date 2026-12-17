@@ -354,34 +354,99 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 
 [[package]]
-name = "js-sys"
-version = "0.3.107"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a"
+name = "joshua-coop"
+version = "0.1.0"
 dependencies = [
- "cfg-if",
- "wasm-bindgen",
+ "tracing",
 ]
 
 [[package]]
-name = "larp"
+name = "joshua-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "joshua-formats"
+version = "0.1.0"
+
+[[package]]
+name = "joshua-game"
+version = "0.1.0"
+dependencies = [
+ "joshua-core",
+ "joshua-formats",
+ "joshua-loader",
+ "memchr",
+ "thiserror",
+ "tracing",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "joshua-gpu"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "cc",
+ "egui",
+ "joshua-coop",
+ "joshua-core",
+ "joshua-formats",
+ "joshua-pipeline",
+ "joshua-shader",
+ "joshua-tracy",
+ "tracing",
+ "windows",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "joshua-hle"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "joshua-coop",
+ "joshua-core",
+ "joshua-formats",
+ "joshua-game",
+ "joshua-gpu",
+ "joshua-loader",
+ "joshua-pe",
+ "joshua-tracy",
+ "opus-pure",
+ "tracing",
+ "windows",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "joshua-launcher"
 version = "1.2.0"
 dependencies = [
  "anyhow",
  "blake3",
  "clap",
  "iced-x86",
- "larp-core",
- "larp-game",
- "larp-gpu",
- "larp-hle",
- "larp-loader",
- "larp-pe",
- "larp-shader",
- "larp-tracy",
+ "joshua-coop",
+ "joshua-core",
+ "joshua-game",
+ "joshua-gpu",
+ "joshua-hle",
+ "joshua-loader",
+ "joshua-pe",
+ "joshua-shader",
+ "joshua-tracy",
  "memchr",
  "mimalloc",
- "rv-coop",
  "tempfile",
  "tracing",
  "walkdir",
@@ -392,90 +457,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "larp-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "thiserror",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "larp-formats"
-version = "0.1.0"
-
-[[package]]
-name = "larp-game"
-version = "0.1.0"
-dependencies = [
- "larp-core",
- "larp-formats",
- "larp-loader",
- "memchr",
- "thiserror",
- "tracing",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-gpu"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "cc",
- "egui",
- "larp-core",
- "larp-formats",
- "larp-pipeline",
- "larp-shader",
- "larp-tracy",
- "rv-coop",
- "tracing",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-hle"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "larp-core",
- "larp-formats",
- "larp-game",
- "larp-gpu",
- "larp-loader",
- "larp-pe",
- "larp-tracy",
- "opus-pure",
- "rv-coop",
- "tracing",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-loader"
+name = "joshua-loader"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "blake3",
  "iced-x86",
- "larp-core",
- "larp-pe",
- "larp-tracy",
+ "joshua-core",
+ "joshua-pe",
+ "joshua-tracy",
  "thiserror",
  "tracing",
  "windows-sys",
 ]
 
 [[package]]
-name = "larp-pe"
+name = "joshua-pe"
 version = "0.1.0"
 dependencies = [
  "object",
@@ -483,22 +480,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "larp-pipeline"
+name = "joshua-pipeline"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "blake3",
- "larp-core",
- "larp-tracy",
+ "joshua-core",
+ "joshua-tracy",
  "tracing",
 ]
 
 [[package]]
-name = "larp-shader"
+name = "joshua-shader"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "larp-tracy",
+ "joshua-tracy",
  "thiserror",
  "windows",
  "windows-sys",
@@ -506,12 +503,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "larp-tracy"
+name = "joshua-tracy"
 version = "0.1.0"
 dependencies = [
  "tracy-client",
  "tracy-client-sys",
  "windows-sys",
+]
+
+[[package]]
+name = "js-sys"
+version = "0.3.107"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a"
+dependencies = [
+ "cfg-if",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -747,13 +754,6 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
-
-[[package]]
-name = "rv-coop"
-version = "0.1.0"
-dependencies = [
- "tracing",
-]
 
 [[package]]
 name = "same-file"

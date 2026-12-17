@@ -14,7 +14,7 @@ beside itself automatically (the .joshua-bundle stamp changes). Saves,
 settings and cache in %LOCALAPPDATA%\JoshuaLauncher are not touched.
 
 .PARAMETER Build
-Run `cargo build --release -p larp` first, with JOSHUA_BUNDLE_DIR pointing
+Run `cargo build --release -p joshua-launcher` first, with JOSHUA_BUNDLE_DIR pointing
 at the bundle folder beside the repository and without JOSHUA_VERSION (so
 the build reports the working version, 1.0.0).
 
@@ -51,7 +51,7 @@ if ($Build) {
     Write-Host "Building release..."
     Push-Location -LiteralPath $repoRoot
     try {
-        & cargo build --release -p larp
+        & cargo build --release -p joshua-launcher
         if ($LASTEXITCODE -ne 0) { throw "cargo build failed (exit $LASTEXITCODE)" }
     } finally {
         Pop-Location
@@ -140,7 +140,7 @@ if ($finalHash -ne $wantHash) {
 }
 
 if (-not $NoGuide) {
-    $guideSrc = Join-Path $repoRoot 'apps\larp\assets\guide.html'
+    $guideSrc = Join-Path $repoRoot 'apps/joshua-launcher\assets\guide.html'
     if (Test-Path -LiteralPath $guideSrc) {
         Copy-Item -LiteralPath $guideSrc -Destination (Join-Path $install 'Joshua Launcher Guide.html') -Force
         Write-Host 'Guide copied.'

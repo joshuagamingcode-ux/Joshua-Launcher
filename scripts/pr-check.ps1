@@ -259,7 +259,7 @@ $rows = foreach ($pr in $prs | Sort-Object number) {
         } else {
             $row.Merge = 'clean'
             $env:CARGO_TARGET_DIR = $targetDir
-            $row.Build = if ((Invoke-Logged 'build' $wt 'cargo build --release --locked -p larp').Ok) { 'ok' } else { '**fail**' }
+            $row.Build = if ((Invoke-Logged 'build' $wt 'cargo build --release --locked -p joshua-launcher').Ok) { 'ok' } else { '**fail**' }
             if ($row.Build -eq 'ok') {
                 $row.Clippy = if ((Invoke-Logged 'clippy' $wt 'cargo clippy --workspace --all-targets --locked -- -D warnings').Ok) { 'ok' } else { '**warn**' }
                 $row.Tests = if ((Invoke-Logged 'test' $wt 'cargo test --workspace --locked').Ok) { 'ok' } else { '**fail**' }

@@ -36,7 +36,7 @@ FMA contraction/reassociation in AMD's compiler); `static RayQuery` globals inst
 a74a0746, aeb93e08, b58eb3ca x8, be1e7049, be59cd59, c44697c4, f22a76fc, f607780a): query state with long live
 ranges; console wave64 programs run as two host waves of 32 meeting through LDS + group barriers although this
 card allows `[WaveSize(64)]`; the build compiles with `-O3 -HV 2021 -Qstrip_reflect`, no `-enable-16bit-types`
-(`apps/larp/build.rs:100`), no file uses `min16float`.
+(`apps/joshua-launcher/build.rs:100`), no file uses `min16float`.
 
 | hash | st | pass | KB | thr | RQ | smp | prec | mlg | NU | notes |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -178,7 +178,7 @@ more than tuning these 85.
 
 ## 3. How to measure
 
-- **`LARP_CARD_TIMES=1`** (any build; `crates/larp-gpu/src/cardzones.rs:105-110`, report `:830-935`, printed
+- **`LARP_CARD_TIMES=1`** (any build; `crates/joshua-gpu/src/cardzones.rs:105-110`, report `:830-935`, printed
   after the fps line every 5 s, `host.rs:13013-13022`). A timestamp wherever a list's work changes program;
   sums per name per queue. Log line: `the card's time by what ran (LARP_CARD_TIMES), per frame over N frames:
   graphics queue X ms in K kinds, compute queue Y ms ...; the heaviest as ms a frame (stretches a frame, the
@@ -204,9 +204,9 @@ more than tuning these 85.
 
 ## 4. Other RDNA 3 knobs in larp
 
-- `LARP_HOST_MAX_WAVE` / `LARP_HOST_WAVE` (`host.rs:1855-1867`; offline `apps/larp/src/translate.rs:182`):
+- `LARP_HOST_MAX_WAVE` / `LARP_HOST_WAVE` (`host.rs:1855-1867`; offline `apps/joshua-launcher/src/translate.rs:182`):
   default here 64. `=32` makes the translator split console wave64 programs into wave32 forms where exact
-  (`crates/larp-shader/src/emit/lower.rs:2496-2520`, `host_uses_wave32` `:2187`). Translation-wide A/B; part of
+  (`crates/joshua-shader/src/emit/lower.rs:2496-2520`, `host_uses_wave32` `:2187`). Translation-wide A/B; part of
   the shader-cache key (`lib.rs:91-100`), so first run recompiles.
 - `LARP_LOOP_EXIT`, `LARP_JOIN_EDGES` (`emit/mod.rs:210-238`): on by default on Windows, measured on RX 7900 XT
   (256 -> 144 and 144 -> 72 VGPRs). Leave on.

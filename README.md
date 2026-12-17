@@ -100,7 +100,7 @@ Requisitos: Rust estable (toolchain del repositorio) y Visual Studio Build Tools
 ```powershell
 $env:JOSHUA_BUNDLE_DIR = 'D:\Games\Proyecto-Joshua-Launcher\bundle'
 Remove-Item Env:JOSHUA_VERSION -ErrorAction SilentlyContinue
-cargo build --release -p larp
+cargo build --release -p joshua-launcher
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\deploy-local.ps1
 ```
 
@@ -111,11 +111,11 @@ copia a `bundle\mods\JoshuaMenu.asi`.
 
 ## Estructura del repositorio
 
-- `apps/larp`: ejecutable `JoshuaLauncher.exe` (lanzador, línea de comandos y carga de mods).
-- `crates/larp-shader`: traductor de shaders GFX10 a DXIL.
-- `crates/larp-gpu`: host D3D12, barreras, texturas, mips, pipelines, overlay y RV/cooperativo.
-- `crates/larp-hle`: implementación de APIs de consola, ajustes, entrada, hooks y trucos antiguos.
-- `crates/larp-game`, `crates/larp-core`, `crates/larp-formats`, `crates/larp-loader`, `crates/larp-pipeline`:
+- `apps/joshua-launcher`: ejecutable `JoshuaLauncher.exe` (lanzador, línea de comandos y carga de mods).
+- `crates/joshua-shader`: traductor de shaders GFX10 a DXIL.
+- `crates/joshua-gpu`: host D3D12, barreras, texturas, mips, pipelines, overlay y RV/cooperativo.
+- `crates/joshua-hle`: implementación de APIs de consola, ajustes, entrada, hooks y trucos antiguos.
+- `crates/joshua-game`, `crates/joshua-core`, `crates/joshua-formats`, `crates/joshua-loader`, `crates/joshua-pipeline`:
   base del motor y utilidades.
 - `locales`: catálogos en español e inglés.
 - `docs`: documentación y variables de entorno.

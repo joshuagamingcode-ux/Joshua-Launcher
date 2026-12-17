@@ -10,8 +10,8 @@ use std::process::Command;
 
 use anyhow::{Context, Result, bail};
 
-// (larp's largest source files: `larp-gpu` `host.rs`, about 870 KiB from larp
-// v1.3.0 on, and `larp-shader` `emit/lower.rs`, about 730 KiB. Owner's decision,
+// (larp's largest source files: `joshua-gpu` `host.rs`, about 870 KiB from larp
+// v1.3.0 on, and `joshua-shader` `emit/lower.rs`, about 730 KiB. Owner's decision,
 // 2026-12-09.)
 const MAX_FILE_SIZE: usize = 1024 * 1024;
 const MAX_ENCODED_RUN: usize = 512;
@@ -36,16 +36,24 @@ const ALLOWED_NAMES: &[&str] = &[
 /// Paths explicitly exempted, with a reason. Keep this empty if at all possible.
 const EXCEPTIONS: &[(&str, &str)] = &[
     (
-        "crates/larp-formats/src/bcpack-tables.bin",
+        "crates/joshua-formats/src/bcpack-tables.bin",
         "the BCPack format's constant tables: nothing decodes without them and they cannot be derived (owner's decision, 2026-11-23; docs/asset-policy.md)",
     ),
     (
-        "apps/larp/src/hud_virtual.rs",
+        "apps/joshua-launcher/src/hud_virtual.rs",
         "larp's table of code addresses in the title (where its hooks go), not data from the game (2026-12-05)",
     ),
     (
-        "apps/larp/assets/background.jpg",
+        "apps/joshua-launcher/assets/background.jpg",
         "Launcher UI background artwork, not from the game (owner's decision, 2026-12-04)",
+    ),
+    (
+        "apps/joshua-launcher/assets/banner.png",
+        "Launcher home banner artwork, not from the game",
+    ),
+    (
+        "apps/joshua-launcher/assets/icono.ico",
+        "Launcher application icon artwork, not from the game",
     ),
 ];
 
@@ -53,7 +61,7 @@ const EXCEPTIONS: &[(&str, &str)] = &[
 /// path, with a reason. Only the type check is waived for them: the size,
 /// signature and embedded-data checks still run (unlike [`EXCEPTIONS`]).
 const ALLOWED_PATHS: &[(&str, &str)] = &[(
-    "apps/larp/assets/guide.html",
+    "apps/joshua-launcher/assets/guide.html",
     "the setup guide page we wrote (#115): text and a small script, no embedded data (owner's decision, 2026-12-09)",
 )];
 
@@ -283,12 +291,12 @@ mod tests {
     /// else: a data URI pasted into the guide is still refused.
     #[test]
     fn allowed_paths_keep_the_content_checks() {
-        let guide = "apps/larp/assets/guide.html";
+        let guide = "apps/joshua-launcher/assets/guide.html";
         assert!(check(guide, b"<!doctype html>
 <p>Hello</p>
 ").is_empty());
         assert!(
-            !check("apps/larp/assets/other.html", b"<p>Hello</p>
+            !check("apps/joshua-launcher/assets/other.html", b"<p>Hello</p>
 ").is_empty(),
             "only the listed path"
         );
