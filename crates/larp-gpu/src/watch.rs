@@ -31,7 +31,7 @@ struct Journal {
     /// Numbers the askings; 0 is "never".
     asked: u64,
     /// Page number → the asking that last found it written.
-    written: BTreeMap<usize, u64>,
+    written: crate::shadow::cold_skip::Written,
     /// Room for the kernel's answer.
     found: Vec<usize>,
     /// Page ranges asked ahead for a submission's refreshes ([`ask_ahead`])
@@ -47,7 +47,7 @@ struct Journal {
 
 static JOURNAL: RwLock<Journal> = RwLock::new(Journal {
     asked: 0,
-    written: BTreeMap::new(),
+    written: crate::shadow::cold_skip::Written::new(),
     found: Vec::new(),
     ahead: Vec::new(),
     ahead_asked: 0,
@@ -341,7 +341,7 @@ pub(crate) fn wrote(at: usize, len: usize) {
     let now = j.asked;
     j.ahead_asked = now;
     for page in at / PAGE..at.saturating_add(len).div_ceil(PAGE) {
-        j.written.insert(page, now);
+        let _ = j.written.insert(page, now);
     }
 }
 
@@ -408,7 +408,7 @@ fn ask_kernel(j: &mut Journal, first: usize, last: usize) -> bool {
         let page = at / PAGE;
         if page != last_page {
             last_page = page;
-            written.insert(page, now);
+            let _ = written.insert(page, now);
         }
     }
     true
@@ -432,6 +432,17 @@ pub(crate) fn asked(start: usize, end: usize) -> Option<(u64, Vec<(usize, u64)>)
 /// kernel just reported. `None` if the memory is neither write-watched nor
 /// view memory, which is guarded.
 pub(crate) fn writes(start: usize, end: usize) -> Option<(u64, Vec<(usize, u64)>)> {
+    writes_marked(start, end, None)
+}
+
+/// [`writes`] that, when `marks` is `Some`, also fills it with the covering
+/// per-2 MiB chunk `(chunk, mark)` pairs under the same journal lock
+/// (`LARP_COLD_SKIP`, `crate::shadow::cold_skip`).
+pub(crate) fn writes_marked(
+    start: usize,
+    end: usize,
+    mut marks: Option<&mut Vec<(usize, u64)>>,
+) -> Option<(u64, Vec<(usize, u64)>)> {
     let _zone = larp_tracy::zone_fine!("write watch: writes in a range");
     use windows_sys::Win32::System::Memory::GetWriteWatch;
     const WRITE_WATCH_FLAG_RESET: u32 = 1;
@@ -441,26 +452,18 @@ pub(crate) fn writes(start: usize, end: usize) -> Option<(u64, Vec<(usize, u64)>
     {
         let j = journal_read();
         if ahead_covers(&j.ahead, first, last) {
-            return Some((
-                j.ahead_asked,
-                j.written
-                    .range(first..last)
-                    .map(|(&p, &w)| (p, w))
-                    .collect(),
-            ));
+            let mut out = Vec::new();
+            j.written.extend_noted(first, last, marks.as_deref_mut(), &mut out);
+            return Some((j.ahead_asked, out));
         }
     }
     let mut j = journal_write();
     let j = &mut *j;
     // Re-check after acquiring the write lock.
     if ahead_covers(&j.ahead, first, last) {
-        return Some((
-            j.ahead_asked,
-            j.written
-                .range(first..last)
-                .map(|(&p, &w)| (p, w))
-                .collect(),
-        ));
+        let mut out = Vec::new();
+        j.written.extend_noted(first, last, marks.as_deref_mut(), &mut out);
+        return Some((j.ahead_asked, out));
     }
     let mut count = (last - first) * PAGE / KERNEL_PAGE;
     j.found.resize(count.max(j.found.len()), 0);
@@ -517,19 +520,15 @@ pub(crate) fn writes(start: usize, end: usize) -> Option<(u64, Vec<(usize, u64)>
         let page = at / PAGE;
         if page != last_page {
             last_page = page;
-            written.insert(page, now);
+            let _ = written.insert(page, now);
         }
     }
     for page in guarded {
-        written.insert(page, now);
+        let _ = written.insert(page, now);
     }
-    Some((
-        now,
-        written
-            .range(first..last)
-            .map(|(&p, &w)| (p, w))
-            .collect(),
-    ))
+    let mut out = Vec::new();
+    written.extend_noted(first, last, marks.as_deref_mut(), &mut out);
+    Some((now, out))
 }
 
 /// Guarded blocks of view memory.
