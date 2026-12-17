@@ -41,6 +41,7 @@ and must keep these notices with it.
 | `fsr\` | AMD FidelityFX SDK redistributables (loader, FSR upscaler, frame generation) | Advanced Micro Devices, Inc., MIT |
 | `dlss\` | NVIDIA NGX DLSS runtimes (`nvngx_dlss.dll`, `nvngx_dlssd.dll`, `nvngx_dlssg.dll`), used only on NVIDIA RTX GPUs | NVIDIA Corporation, NVIDIA RTX SDKs licence (<https://github.com/NVIDIA/DLSS/blob/main/LICENSE.txt>); object code only, NVIDIA's terms, not the GPL, apply to them |
 | `shader-replace\` | larp's replacement shaders, compiled | larp's authors, GPL-3.0-or-later; translations of the game's programs, so kept out of the repository |
+| `mods\JoshuaMenu.asi`, `mods\ViceHook.dll`, `mods\JoshuaMenu\` | Joshua Menu: adaptation of Bogdy Menu 1.0.0 by ByBogdy (based on Kerosene by ACDevkit and contributors) using ViceHook by 0x000NULL (built from the ViceHook larp-support branch); theme, branding and Spanish/English default adapted for Joshua Launcher. Source kept outside the repository in `joshua-menu\`; compiled with MSVC. | MIT (Bogdy Menu, Kerosene and ViceHook). Licence and notice texts are kept with the source and packed in `mods\JoshuaMenu\licenses\` (`BogdyMenu-LICENSE.txt`, `BogdyMenu-NOTICE.txt`, `ViceHook-LICENSE.txt`, `ViceHook-NOTICE.md`, `NOTICE-THIRD-PARTY.txt` and `NOTICE-SOURCES.txt`). |
 
 ## Code ported or adapted from other projects
 
