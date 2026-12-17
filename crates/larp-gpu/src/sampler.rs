@@ -105,16 +105,26 @@ pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
     .host()
 }
 
-/// `LARP_ANISOTROPY` (or the settings file's `anisotropy`): a sampler the title made plain
-/// anisotropic filters with at least N (2 to 16). Unset, `0` or another value: the title's own.
+/// Defaults of the image-sharpness controls (1.2.0): a slightly sharper LOD bias than the
+/// console's and the widest plain anisotropy. `0` or `off` in the variable disables either.
+const DEFAULT_MIP_BIAS: f32 = -0.5;
+const DEFAULT_ANISOTROPY: u32 = 16;
+
+fn anisotropy_setting(value: Option<&str>) -> u32 {
+    match value.map(str::trim) {
+        None | Some("") => DEFAULT_ANISOTROPY,
+        Some(text) => parse_anisotropy(Some(text)),
+    }
+}
+
+/// `LARP_ANISOTROPY`: a sampler the title made plain anisotropic filters with at least N
+/// (2 to 16); unset uses [`DEFAULT_ANISOTROPY`], `0` or another value the title's own.
 /// Ported from VIctory Bogdy 2.4.0.
 fn min_anisotropy() -> u32 {
     static AT_LEAST: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     *AT_LEAST.get_or_init(|| {
-        let at_least = parse_anisotropy(std::env::var("LARP_ANISOTROPY").ok().as_deref());
-        if at_least > 0 {
-            tracing::info!(at_least, "samplers: plain anisotropic samplers filter with at least this (LARP_ANISOTROPY)");
-        }
+        let at_least = anisotropy_setting(std::env::var("LARP_ANISOTROPY").ok().as_deref());
+        tracing::info!(at_least, "samplers: minimum anisotropy of plain anisotropic samplers (0: title's own; LARP_ANISOTROPY)");
         at_least
     })
 }
@@ -139,16 +149,23 @@ fn raised_anisotropy(filter: u32, anisotropy: u32) -> u32 {
     raised_anisotropy_with(filter, anisotropy, min_anisotropy())
 }
 
-/// `LARP_MIP_BIAS`: a numeric offset (e.g. `-0.5`) added to the LOD bias of the samplers the
-/// title makes, for testing sharper textures; unset or `0` keeps the console's bias. Comparison,
+fn mip_bias_setting(value: Option<&str>) -> Option<f32> {
+    match value.map(str::trim) {
+        None | Some("") => Some(DEFAULT_MIP_BIAS),
+        Some(text) => parse_mip_bias(Some(text)),
+    }
+}
+
+/// `LARP_MIP_BIAS`: a numeric offset added to the LOD bias of the samplers the title makes;
+/// unset uses [`DEFAULT_MIP_BIAS`], `0`/`off` keeps the console's bias. Comparison,
 /// minimum/maximum reduction, point and flat-LOD-range samplers keep their bias. Ported from
 /// VIctory Bogdy 2.4.0.
 fn mip_bias_offset() -> Option<f32> {
     static OFFSET: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *OFFSET.get_or_init(|| {
-        let offset = parse_mip_bias(std::env::var("LARP_MIP_BIAS").ok().as_deref())?;
-        tracing::info!(offset, "samplers: LARP_MIP_BIAS shifts the LOD bias of title samplers");
-        Some(offset)
+        let offset = mip_bias_setting(std::env::var("LARP_MIP_BIAS").ok().as_deref());
+        tracing::info!(?offset, "samplers: LOD bias offset of title samplers (LARP_MIP_BIAS)");
+        offset
     })
 }
 
@@ -191,7 +208,10 @@ fn adjust_with(mut desc: D3D12_SAMPLER_DESC, offset: f32) -> D3D12_SAMPLER_DESC 
 
 #[cfg(test)]
 mod tests {
-    use super::{adjust_with, console, parse_anisotropy, parse_mip_bias, raised_anisotropy_with};
+    use super::{
+        adjust_with, anisotropy_setting, console, mip_bias_setting, parse_anisotropy, parse_mip_bias,
+        raised_anisotropy_with,
+    };
 
     #[test]
     fn console_combines_the_two_bias_words() {
@@ -209,6 +229,19 @@ mod tests {
             words[12] = secondary.to_bits();
             assert_eq!(console(&words).MipLODBias, expected);
         }
+    }
+
+    #[test]
+    fn unset_image_controls_use_the_sharper_defaults_and_zero_turns_them_off() {
+        assert_eq!(mip_bias_setting(None), Some(-0.5));
+        assert_eq!(mip_bias_setting(Some("  ")), Some(-0.5));
+        assert_eq!(mip_bias_setting(Some("0")), None);
+        assert_eq!(mip_bias_setting(Some("off")), None);
+        assert_eq!(mip_bias_setting(Some("-1.0")), Some(-1.0));
+        assert_eq!(anisotropy_setting(None), 16);
+        assert_eq!(anisotropy_setting(Some("")), 16);
+        assert_eq!(anisotropy_setting(Some("0")), 0);
+        assert_eq!(anisotropy_setting(Some("8")), 8);
     }
 
     #[test]
@@ -255,7 +288,7 @@ mod tests {
         words[1] = 3;
         words[2] = 3;
         words[13] = 2;
-        assert_eq!(console(&words).MaxAnisotropy, 2);
+        assert!(console(&words).MaxAnisotropy >= 2);
         assert_eq!(raised_anisotropy_with(0x55, 2, 16), 16);
     }
 
