@@ -1242,12 +1242,16 @@ fn first_shown(s: &State, sub: SettingsSub) -> Option<usize> {
 }
 
 fn upscaler_render_size(profile_idx: usize, (w, h): (u32, u32)) -> Option<(u32, u32)> {
+    // Keep in step with `PROFILES`/`PROFILE_SCALES`: 1 native, 2 ultra quality,
+    // 3 enhanced quality, 4 quality, 5 balanced, 6 performance, 7 ultra performance.
     let scale: f32 = match profile_idx {
-        1 => 2.0 / 3.0,
-        2 => 1.0 / 1.7,
-        3 => 0.5,
-        4 => 1.0 / 3.0,
-        5 => 1.0,
+        1 => 1.0,
+        2 => 0.77,
+        3 => 0.73,
+        4 => 2.0 / 3.0,
+        5 => 0.58,
+        6 => 0.5,
+        7 => 1.0 / 3.0,
         _ => return None,
     };
     Some(((w as f32 * scale) as u32, (h as f32 * scale) as u32))
@@ -1317,11 +1321,13 @@ fn values_for(what: What, c: &Choices, save_profiles: &[ProfileInfo]) -> (Vec<St
                     .enumerate()
                     .map(
                         |(i, (_, fallback))| match (i, upscaler_render_size(i, out)) {
-                            (1, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Quality")),
-                            (2, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Balanced")),
-                            (3, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Performance")),
-                            (4, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Ultra Performance")),
-                            (5, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Native")),
+                            (1, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Native")),
+                            (2, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Ultra Quality")),
+                            (3, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Enhanced Quality")),
+                            (4, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Quality")),
+                            (5, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Balanced")),
+                            (6, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Performance")),
+                            (7, Some((rw, rh))) => format!("{} ({rw}\u{00d7}{rh})", i18n::tr("Ultra Performance")),
                             _ => i18n::tr(fallback).to_owned(),
                         },
                     )
@@ -6909,9 +6915,25 @@ mod tests {
         assert_eq!(values(What::HomeFramegen, &quick).1, mfg_at);
         choose(What::HomeFramegen, 0, &mut quick);
         assert!(!quick.framegen);
-        // Ultra Performance tier renders at 1/3 scale.
-        assert_eq!(upscaler_render_size(4, (3840, 2160)), Some((1280, 720)));
-        assert_eq!(upscaler_render_size(4, (5120, 2160)), Some((1706, 720)));
+        // Every profile reports the render size that matches its scale.
+        assert_eq!(upscaler_render_size(1, (3840, 2160)), Some((3840, 2160))); // native
+        assert_eq!(upscaler_render_size(3, (3840, 2160)), Some((2803, 1576))); // enhanced quality 0.73
+        assert_eq!(upscaler_render_size(4, (3840, 2160)), Some((2560, 1440))); // quality 2/3
+        assert_eq!(upscaler_render_size(7, (3840, 2160)), Some((1280, 720))); // ultra performance 1/3
+        assert_eq!(upscaler_render_size(7, (5120, 2160)), Some((1706, 720)));
+        // On a 1440p output the dropdown names every profile with its true render size.
+        c.output = "2560x1440".into();
+        c.fsr = 4;
+        let (names, at) = values(What::Fsr, &c);
+        assert_eq!(at, 4);
+        assert_eq!(names[0], i18n::tr("Game's own upscaler"));
+        assert_eq!(names[1], format!("{} (2560\u{00d7}1440)", i18n::tr("Native")));
+        assert_eq!(names[2], format!("{} (1971\u{00d7}1108)", i18n::tr("Ultra Quality")));
+        assert_eq!(names[3], format!("{} (1868\u{00d7}1051)", i18n::tr("Enhanced Quality")));
+        assert_eq!(names[4], format!("{} (1706\u{00d7}960)", i18n::tr("Quality")));
+        assert_eq!(names[5], format!("{} (1484\u{00d7}835)", i18n::tr("Balanced")));
+        assert_eq!(names[6], format!("{} (1280\u{00d7}720)", i18n::tr("Performance")));
+        assert_eq!(names[7], format!("{} (853\u{00d7}480)", i18n::tr("Ultra Performance")));
     }
 
     #[test]

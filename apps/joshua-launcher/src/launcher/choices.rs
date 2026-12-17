@@ -119,10 +119,10 @@ pub(super) const CONTROLS_MODES: [(&str, &str); 3] =
 pub(super) const PROFILES: [(&str, &str); 8] = [
     ("off", "Game's own upscaler"),
     ("native", "Native (100% Native AA)"),
-    ("ultra-quality", "Ultra Quality (1970p to 4K)"),
+    ("ultra-quality", "Ultra Quality (0.77)"),
     ("enhanced-quality", "Enhanced Quality (0.73)"),
     ("quality", "Quality (1440p to 4K)"),
-    ("balanced", "Balanced (1270p to 4K)"),
+    ("balanced", "Balanced (1250p to 4K)"),
     ("performance", "Performance (1080p to 4K)"),
     ("ultra-performance", "Ultra Performance (720p to 4K)"),
 ];
