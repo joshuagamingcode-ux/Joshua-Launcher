@@ -952,7 +952,10 @@ pub(crate) const CARD_INPUTS: &str = "layer: frame generation's copies of depth 
 /// (`crate::rv::coop`).
 pub(crate) fn dispatched(list: &HostList, title_list: This, d: &Dispatched) {
     // Streamline's frame generation (`crate::slfg`) tags the same copies.
-    let generating = generated_each() != 0 || (crate::slfg::live() && asked() != 0) || crate::xefg::on();
+    let generating = generated_each() != 0
+        || (crate::slfg::live() && asked() != 0)
+        || crate::xefg::on()
+        || crate::framewarp::asked();
     let coop = joshua_coop::connected();
     if !generating && !coop {
         return;
@@ -1068,6 +1071,7 @@ pub(crate) fn submitted(lists: &[This]) {
 /// the jitter, a reset, the flags, and the camera as world-to-view and
 /// view-to-clip matrices (row vectors, row-major), if the title's record is its
 /// camera.
+#[derive(Clone)]
 pub(crate) struct XefgInputs {
     pub(crate) depth: ID3D12Resource,
     pub(crate) vectors: ID3D12Resource,
@@ -1081,23 +1085,109 @@ pub(crate) struct XefgInputs {
     pub(crate) camera: Option<([[f32; 4]; 4], [[f32; 4]; 4])>,
 }
 
-/// The inputs of the last frame submitted, taken. Our copies rest in
-/// [`INPUT_REST`] between lists.
-pub(crate) fn take_for_xefg() -> Option<XefgInputs> {
+/// The inputs of the last frame submitted, taken, plus the Frame Warp plan for XeFG when one was predicted.
+pub(crate) struct XefgFeed {
+    pub(crate) inputs: XefgInputs,
+    pub(crate) warp: Option<crate::framewarp::XefgWarpPlan>,
+}
+
+/// The camera of the frame before, for Frame Warp's prediction (`crate::framewarp`).
+static WARP_PREV: Mutex<Option<View>> = Mutex::new(None);
+/// The warp rotation `A` of the frame before, as it was given to XeFG (identity when that frame was not
+/// warped); for the motion vectors of the warped frame.
+static XEFG_WARP_PREV: Mutex<[[f32; 3]; 3]> = Mutex::new(crate::framewarp::IDENTITY);
+
+/// The inputs of the last frame submitted, taken, for XeFG. With `want_warp` and a predicted turn, the feed
+/// also carries the plan to warp this frame (its camera is then the predicted one, and `warp` says how the
+/// picture, depth and motion vectors are moved); otherwise the frame is given to XeFG as it is and the warp
+/// history records that. `None` when no frame was submitted since the last present.
+pub(crate) fn take_for_xefg_feed(want_warp: bool) -> Option<XefgFeed> {
     let i = held(&SUBMITTED).take()?;
-    let camera = i.camera.as_ref().and_then(|c| View::of(c, &i)).map(|v| (single(&v.from_world), single(&v.to_clip)));
-    Some(XefgInputs {
-        depth: i.copies.depth.clone(),
-        vectors: i.copies.vectors.clone(),
-        vectors_size: i.vectors_size,
-        vectors_scale: i.vectors_scale,
-        jitter: i.jitter,
-        reset: i.reset,
-        depth_inverted: i.depth_inverted,
-        vectors_jittered: i.vectors_jittered,
-        vectors_at_output: i.vectors_at_output,
-        camera,
+    let view = i.camera.as_ref().and_then(|c| View::of(c, &i));
+    let mut prev_cam = held(&WARP_PREV);
+    let mut prev_warp = held(&XEFG_WARP_PREV);
+    if i.reset {
+        *prev_cam = None;
+        *prev_warp = crate::framewarp::IDENTITY;
+    }
+    let mut camera = view.map(|v| (single(&v.from_world), single(&v.to_clip)));
+    let mut plan = None;
+    if want_warp {
+        if let Some(cur) = view {
+            let rotation = |v: &View| crate::framewarp::rotation_of(single(&v.to_world));
+            let pred = crate::framewarp::predict(
+                prev_cam.as_ref().map(rotation),
+                rotation(&cur),
+                cur.fov,
+                cur.aspect,
+            );
+            *prev_cam = Some(cur);
+            if let Some(pred) = pred {
+                let target = cur.turned(&pred.local);
+                let prev_rotation = *prev_warp;
+                *prev_warp = pred.color.rotation;
+                let target_camera = (single(&target.from_world), single(&target.to_clip));
+                camera = Some(target_camera);
+                plan = Some(crate::framewarp::XefgWarpPlan {
+                    color: pred.color,
+                    prev_rotation,
+                    proj_a: cur.proj_a,
+                    proj_b: cur.proj_b,
+                    target_camera,
+                });
+            } else {
+                *prev_warp = crate::framewarp::IDENTITY;
+            }
+        } else {
+            *prev_cam = None;
+            *prev_warp = crate::framewarp::IDENTITY;
+        }
+    } else {
+        // Fed to XeFG as it is: keep the camera history current, and the frame before counts as unwarped.
+        *prev_cam = view;
+        *prev_warp = crate::framewarp::IDENTITY;
+    }
+    Some(XefgFeed {
+        inputs: XefgInputs {
+            depth: i.copies.depth.clone(),
+            vectors: i.copies.vectors.clone(),
+            vectors_size: i.vectors_size,
+            vectors_scale: i.vectors_scale,
+            jitter: i.jitter,
+            reset: i.reset,
+            depth_inverted: i.depth_inverted,
+            vectors_jittered: i.vectors_jittered,
+            vectors_at_output: i.vectors_at_output,
+            camera,
+        },
+        warp: plan,
     })
+}
+
+/// The inputs for Frame Warp (`crate::framewarp`) without XeFG: the turn from the frame before's camera to
+/// this frame's, extrapolated one frame (see [`crate::framewarp::predict`]). Takes the last submitted inputs,
+/// as [`take_for_xefg_feed`] does; the two are never asked for the same present. `None` without a camera or
+/// history, or after a cut.
+pub(crate) fn take_for_framewarp() -> Option<crate::framewarp::WarpInputs> {
+    let i = held(&SUBMITTED).take()?;
+    let mut prev = held(&WARP_PREV);
+    if i.reset {
+        *prev = None;
+    }
+    let Some(cur) = i.camera.as_ref().and_then(|c| View::of(c, &i)) else {
+        *prev = None;
+        return None;
+    };
+    let rotation = |v: &View| crate::framewarp::rotation_of(single(&v.to_world));
+    let out = crate::framewarp::predict(
+        prev.as_ref().map(rotation),
+        rotation(&cur),
+        cur.fov,
+        cur.aspect,
+    )
+    .map(|p| p.color);
+    *prev = Some(cur);
+    out
 }
 
 /// The state our input copies rest in between lists.
@@ -1143,6 +1233,9 @@ struct View {
     /// Radians.
     fov: f32,
     aspect: f32,
+    /// The projection's depth terms: clip.z = a*cam.z + b, clip.w = -cam.z.
+    proj_a: f32,
+    proj_b: f32,
 }
 
 impl View {
@@ -1206,7 +1299,57 @@ impl View {
         };
         let to_clip = [[sx, 0.0, 0.0, 0.0], [0.0, sy, 0.0, 0.0], [0.0, 0.0, a, -1.0], [0.0, 0.0, b, 0.0]];
         let from_clip = [[1.0 / sx, 0.0, 0.0, 0.0], [0.0, 1.0 / sy, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0 / b], [0.0, 0.0, -1.0, a / b]];
-        Some(View { to_world, from_world, to_clip, from_clip, near: near as f32, far: far as f32, fov: fov as f32, aspect: aspect as f32 })
+        Some(View {
+            to_world,
+            from_world,
+            to_clip,
+            from_clip,
+            near: near as f32,
+            far: far as f32,
+            fov: fov as f32,
+            aspect: aspect as f32,
+            proj_a: a as f32,
+            proj_b: b as f32,
+        })
+    }
+
+    /// This camera turned by the camera-local rotation `d` (row-vector 3x3), at the same position and with the
+    /// same projection.
+    fn turned(&self, d: &[[f32; 3]; 3]) -> View {
+        let mut m = [[0.0f64; 3]; 3];
+        for (i, row) in m.iter_mut().enumerate() {
+            for (j, cell) in row.iter_mut().enumerate() {
+                *cell = (0..3)
+                    .map(|k| self.to_world[i][k] * f64::from(d[k][j]))
+                    .sum();
+            }
+        }
+        let at = [self.to_world[3][0], self.to_world[3][1], self.to_world[3][2]];
+        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        let to_world = [
+            [m[0][0], m[0][1], m[0][2], 0.0],
+            [m[1][0], m[1][1], m[1][2], 0.0],
+            [m[2][0], m[2][1], m[2][2], 0.0],
+            [at[0], at[1], at[2], 1.0],
+        ];
+        let from_world = [
+            [m[0][0], m[1][0], m[2][0], 0.0],
+            [m[0][1], m[1][1], m[2][1], 0.0],
+            [m[0][2], m[1][2], m[2][2], 0.0],
+            [-dot(m[0], at), -dot(m[1], at), -dot(m[2], at), 1.0],
+        ];
+        View {
+            to_world,
+            from_world,
+            to_clip: self.to_clip,
+            from_clip: self.from_clip,
+            near: self.near,
+            far: self.far,
+            fov: self.fov,
+            aspect: self.aspect,
+            proj_a: self.proj_a,
+            proj_b: self.proj_b,
+        }
     }
 
     /// This camera's clip space to `other`'s.

@@ -10,7 +10,7 @@ Las versiones siguen `MAJOR.MINOR.PATCH`:
 - **MINOR:** funciones nuevas compatibles, como ajustes gráficos, Joshua Menu o perfiles de escalado.
 - **MAJOR:** cambios que rompen la compatibilidad con ajustes, perfiles o caché anteriores.
 
-La versión actual es **1.3.0**, publicada el 17 de diciembre de 2026. Incluye los cambios de fidelidad y el bloque de rendimiento en ciudad (shaders de reemplazo optimizados) sobre todo lo de la **1.2.1** y la **1.2.0**. La versión anterior era la 1.2.1.
+La versión actual es **1.3.1**, publicada el 18 de diciembre de 2026. Añade Frame Warp experimental con integración en XeFG 2x sobre todo lo de la **1.3.0** (fidelidad, bloque de rendimiento en ciudad y shaders de reemplazo optimizados), que a su vez incluía lo de la **1.2.1** y la **1.2.0**. La versión anterior era la 1.3.0.
 
 ## Qué incluye cada versión
 
@@ -55,6 +55,18 @@ Get-FileHash .\JoshuaLauncher.exe -Algorithm SHA256
 ```
 
 Compara el valor obtenido con el publicado en la nota de la versión.
+
+## Notas de la versión 1.3.1
+
+**Caché: NONE.** No cambia el traductor de shaders ni las claves de caché; la caché existente se reutiliza. Frame Warp compila sus propios pases una vez al usarlo.
+
+- **Frame Warp (experimental):** reproyección tardía propia para la latencia de giro de cámara (stick derecho o ratón), sin código ni runtime de NVIDIA. Predice la cámara del siguiente fotograma a partir del giro de los dos últimos (amortiguado y limitado a ~2,2°) y tuerce la escena justo antes de mostrarla; la interfaz se dibuja encima sin moverse.
+- **Integración con XeFG 2x:** el fotograma real se deforma antes de entregarlo a XeFG y se transforman también su cámara, profundidad y vectores de movimiento, para que los fotogramas interpolados salgan del fotograma ya adelantado. Con Frame Warp apagado, XeFG recibe exactamente las mismas entradas que antes.
+- **Ajuste:** F10 → Fotogramas → Latencia → **Frame Warp (experimental)**, o `LARP_FRAME_WARP=1`; desactivado por defecto. Se apaga con generadores distintos de XeFG (DLSS-G, FSR FG, MVFG) y necesita la interfaz en planos propios. Anti-Lag 2 sigue siendo el único pacer.
+- **Alcance:** oculta parte de la latencia de giro de cámara, no la de clic, botones o acciones. Los tirones pequeños al entrar en una zona nueva parecen carga de pipelines/streaming; el frame pacing queda para una próxima iteración.
+- **Verificación:** pruebas con XeFG 2x activo (30 reales/60 mostrados estables, sin avisos de XeFG y salida limpia), capturas con HUD fijo y pruebas unitarias de predicción, rotación, compilación de shaders y ajustes.
+
+Archivo: `JoshuaLauncher.exe` - 157 651 968 bytes - SHA-256: `8FDEA4575765E4CC40D50584A648E40ED8811DE60B997FA510EC62A6EC94A5AB`.
 
 ## Notas de la versión 1.3.0
 

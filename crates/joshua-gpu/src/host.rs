@@ -17473,7 +17473,34 @@ impl Host {
             // Its card time under its own name; it goes with the
             // submission made of it below (`crate::cardzones::layer`).
             crate::cardzones::layer(list, false, "layer: the present's copy");
-            let reads = if whole { crate::barriers::ACCESS_COPY_SOURCE } else { crate::barriers::ACCESS_SHADER_RESOURCE };
+            // Frame Warp (`crate::framewarp`): the frame's camera turn is extrapolated and the scene before the
+            // interface planes is reprojected to it just before it is shown. With XeFG, its inputs (camera,
+            // depth and motion vectors too) are warped with the picture, so generated frames inherit it. It
+            // needs the scene in a shader-read layout and the interface as planes of their own (otherwise the
+            // HUD would move with the scene).
+            let xefg_present = crate::xefg::presents();
+            let warp_asked = crate::framewarp::wanted();
+            let xefg_can_warp = xefg_present && warp_asked && whole && !over.is_empty();
+            let xefg_feed = if xefg_present { crate::dlssfg::take_for_xefg_feed(xefg_can_warp) } else { None };
+            let (mut xefg_inputs, xefg_plan) = match xefg_feed {
+                Some(feed) => (Some(feed.inputs), feed.warp),
+                None => (None, None),
+            };
+            let xefg_warp_planned = xefg_plan.is_some();
+            let warp = if !xefg_present && warp_asked {
+                let turn = crate::dlssfg::take_for_framewarp();
+                if turn.is_some() && (whole && over.is_empty() || !whole) {
+                    crate::framewarp::ui_missing();
+                }
+                turn.filter(|_| whole && !over.is_empty())
+            } else {
+                None
+            };
+            let reads = if whole && warp.is_none() && !xefg_warp_planned {
+                crate::barriers::ACCESS_COPY_SOURCE
+            } else {
+                crate::barriers::ACCESS_SHADER_RESOURCE
+            };
             let (mut read, mut unread) = crate::barriers::bracket(shown, reads);
             for plane in &over {
                 let (there, from) = crate::barriers::bracket(plane.0, crate::barriers::ACCESS_SHADER_RESOURCE);
@@ -17489,35 +17516,35 @@ impl Host {
             // where they are, and a legacy barrier from a state the texture is
             // not in is undefined (on AMD it can leave compression metadata
             // wrong). Taken there for the tag and back with `unread`.
-            let exact: Vec<[crate::barriers::Texture; 2]> = if whole && crate::xefg::presents() {
-                shown
-                    .layouts()
-                    .into_iter()
-                    .filter(|&(_, layout)| {
-                        layout != crate::barriers::LAYOUT_COPY_SOURCE
-                            && crate::barriers::holds(layout, crate::barriers::ACCESS_COPY_SOURCE)
-                    })
-                    .map(|(sub, layout)| {
-                        crate::barriers::around(texture, sub, layout, crate::barriers::ACCESS_COPY_SOURCE)
-                    })
-                    .collect()
-            } else {
-                Vec::new()
-            };
+            let exact: Vec<[crate::barriers::Texture; 2]> =
+                if whole && warp.is_none() && !xefg_warp_planned && xefg_present {
+                    shown
+                        .layouts()
+                        .into_iter()
+                        .filter(|&(_, layout)| {
+                            layout != crate::barriers::LAYOUT_COPY_SOURCE
+                                && crate::barriers::holds(layout, crate::barriers::ACCESS_COPY_SOURCE)
+                        })
+                        .map(|(sub, layout)| {
+                            crate::barriers::around(texture, sub, layout, crate::barriers::ACCESS_COPY_SOURCE)
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                };
             if !exact.is_empty() {
                 let taken: Vec<crate::barriers::Texture> = exact.iter().map(|b| b[0]).collect();
                 crate::barriers::record_textures(list, &taken);
             }
-            // XeSS frame generation: the frame's inputs, with the picture
-            // before the interface planes as the HUD-less one. Copied whole,
-            // that is the game's picture; else it is the back buffer once the
-            // first plane is drawn on it scaled, below, as Intel's swap chain
-            // takes no HUD-less picture of another size than its back buffer.
-            if whole
-                && let Some(inputs) =
-                    crate::xefg::tag(list, texture, D3D12_RESOURCE_STATE_COPY_SOURCE, [width, height])
+            // XeFG with Frame Warp: warp the scene picture, depth and motion vectors now, with the scene in a
+            // shader-read layout, and keep the warped picture for XeFG's HUD-less input and the back buffer.
+            let mut xefg_warped: Option<(ID3D12Resource, crate::dlssfg::XefgInputs)> = None;
+            if let (Some(plan), Some(inputs)) = (xefg_plan.as_ref(), xefg_inputs.as_mut())
+                && let Some(color) =
+                    crate::framewarp::warp_for_xefg(self, list, texture, [width, height], format, inputs, plan)
             {
-                copy.hold(Box::new(inputs));
+                xefg_warped = Some((color, inputs.clone()));
+                xefg_inputs = None;
             }
             // The picture: the first plane, then the others over it. With
             // planes drawn, a saved frame is read from the picture.
@@ -17527,24 +17554,96 @@ impl Host {
                 list.ResourceBarrier(&[transition(&back, *state, next)]);
                 *state = next;
             };
-            if whole {
+            if let Some((color, inputs)) = xefg_warped.take() {
+                // XeFG gets the warped picture (HUD-less) and the warped depth, vectors and camera; the back
+                // buffer gets the warped picture and the interface planes over it unchanged.
+                if let Some(held) = crate::xefg::tag(
+                    list,
+                    &color,
+                    D3D12_RESOURCE_STATE_COPY_SOURCE,
+                    [width, height],
+                    Some(inputs),
+                ) {
+                    copy.hold(Box::new(held));
+                }
                 to(&mut state, D3D12_RESOURCE_STATE_COPY_DEST);
-                list.CopyResource(&back, texture);
-            }
-            if drawn {
+                list.CopyResource(&back, &color);
                 to(&mut state, D3D12_RESOURCE_STATE_RENDER_TARGET);
-                if !whole {
-                    crate::planes::record(self, list, &back, [width, height], format, texture, format, false);
-                    // Taken now (valid only now), before the interface planes
-                    // go over it; left as a render target.
-                    if let Some(inputs) =
-                        crate::xefg::tag(list, &back, D3D12_RESOURCE_STATE_RENDER_TARGET, [width, height])
+                for plane in &over {
+                    crate::planes::record(self, list, &back, [width, height], format, &plane.0.texture, plane.1, true);
+                }
+            } else if let Some(warp) = warp.as_ref() {
+                // Without XeFG: the scene is warped and copied as the base; the interface planes go over it.
+                to(&mut state, D3D12_RESOURCE_STATE_COPY_DEST);
+                if !crate::framewarp::warp_and_copy(self, list, &back, texture, [width, height], format, warp) {
+                    list.CopyResource(&back, texture);
+                }
+                to(&mut state, D3D12_RESOURCE_STATE_RENDER_TARGET);
+                for plane in &over {
+                    crate::planes::record(self, list, &back, [width, height], format, &plane.0.texture, plane.1, true);
+                }
+            } else {
+                // Plain path. If an XeFG warp was planned but its passes could not be made, the scene is in a
+                // shader-read layout: take it to exactly COPY_SOURCE for the tag and the copy, and back after.
+                if xefg_warp_planned && whole {
+                    let [to_copy, _] = crate::barriers::around(
+                        texture,
+                        crate::barriers::WHOLE,
+                        crate::barriers::LAYOUT_SHADER_RESOURCE,
+                        crate::barriers::ACCESS_COPY_SOURCE,
+                    );
+                    crate::barriers::record_textures(list, std::slice::from_ref(&to_copy));
+                }
+                // XeSS frame generation: the frame's inputs, with the picture
+                // before the interface planes as the HUD-less one. Copied whole,
+                // that is the game's picture; else it is the back buffer once the
+                // first plane is drawn on it scaled, below, as Intel's swap chain
+                // takes no HUD-less picture of another size than its back buffer.
+                if whole {
+                    if xefg_present
+                        && let Some(inputs) = crate::xefg::tag(
+                            list,
+                            texture,
+                            D3D12_RESOURCE_STATE_COPY_SOURCE,
+                            [width, height],
+                            xefg_inputs.take(),
+                        )
                     {
                         copy.hold(Box::new(inputs));
                     }
+                    to(&mut state, D3D12_RESOURCE_STATE_COPY_DEST);
+                    list.CopyResource(&back, texture);
                 }
-                for plane in &over {
-                    crate::planes::record(self, list, &back, [width, height], format, &plane.0.texture, plane.1, true);
+                if drawn {
+                    to(&mut state, D3D12_RESOURCE_STATE_RENDER_TARGET);
+                    if !whole {
+                        crate::planes::record(self, list, &back, [width, height], format, texture, format, false);
+                        // Taken now (valid only now), before the interface planes
+                        // go over it; left as a render target.
+                        if xefg_present
+                            && let Some(inputs) = crate::xefg::tag(
+                                list,
+                                &back,
+                                D3D12_RESOURCE_STATE_RENDER_TARGET,
+                                [width, height],
+                                xefg_inputs.take(),
+                            )
+                        {
+                            copy.hold(Box::new(inputs));
+                        }
+                    }
+                    for plane in &over {
+                        crate::planes::record(self, list, &back, [width, height], format, &plane.0.texture, plane.1, true);
+                    }
+                }
+                if xefg_warp_planned && whole {
+                    let [_, back_srv] = crate::barriers::around(
+                        texture,
+                        crate::barriers::WHOLE,
+                        crate::barriers::LAYOUT_SHADER_RESOURCE,
+                        crate::barriers::ACCESS_COPY_SOURCE,
+                    );
+                    crate::barriers::record_textures(list, std::slice::from_ref(&back_srv));
                 }
             }
             let capture = crate::capture::wanted(frame)

@@ -1,6 +1,6 @@
 # Joshua Launcher
 
-**Joshua Launcher** es un proyecto personal de **Josue Pascual**, ajustado para **AMD Radeon RX 9060 XT
+**Joshua Launcher** es un proyecto personal ajustado para **AMD Radeon RX 9060 XT
 16 GB (RDNA 4)**. Ejecuta la versión de Xbox Series del juego en un PC con Windows a partir de **tu propia
 copia**, sobre [larp](https://github.com/gamingwithhomie/larp) v1.3.0, con lanzador, overlay, menú de trucos,
 herramientas y trabajo de rendimiento AMD en **un solo programa, `JoshuaLauncher.exe`**.
@@ -20,6 +20,13 @@ herramientas y trabajo de rendimiento AMD en **un solo programa, `JoshuaLauncher
   - **Límite de fps:** 30, 40, 60, 120, 240 o **Sin límite** (`LARP_FRAME_RATE=0`); con XeFG 2x, 60 mostrados
     equivalen a 30 reales.
   - **Generación de fotogramas:** FSR FG (2x), XeFG de Intel (2x), MVFG propio de 2x a 6x y DLSS FG en NVIDIA.
+  - **Frame Warp (experimental):** reproyección tardía propia para el giro de cámara (stick derecho o ratón),
+    sin runtime de NVIDIA. Usa la velocidad de giro de los últimos fotogramas para prever la cámara del
+    siguiente y tuerce la escena justo antes de mostrarla; la interfaz se dibuja encima sin moverse. Funciona
+    con **XeFG 2x**: además de la imagen se deforman la cámara, la profundidad y los vectores de movimiento que
+    recibe XeFG, para que los fotogramas generados hereden el adelanto. Se activa en F10 → Fotogramas →
+    Latencia (`frame_warp` / `LARP_FRAME_WARP=1`). Se apaga con generadores distintos de XeFG y necesita la
+    interfaz en planos propios; oculta parte de la latencia de giro, no la de clic o acciones.
   - **Efectos de pantalla opcionales:** desenfoque de fondo, viñeta, bordes oscuros y bruma de calor. Al
     desactivar viñeta o bordes oscuros se usa una **variante precompilada del pase final** (sin ese efecto),
     no una traducción más lenta, para no perder rendimiento.
@@ -152,8 +159,9 @@ copia a `bundle\mods\JoshuaMenu.asi`.
 
 ## Estado
 
-Versión actual del proyecto: **1.3.0** (incluye todo lo de la 1.2.1 y la 1.2.0, los cambios de fidelidad y el
-bloque de rendimiento en ciudad con los shaders de reemplazo optimizados). Incluye fidelidad gráfica, los efectos
+Versión actual del proyecto: **1.3.1** (incluye todo lo de la 1.3.0: fidelidad, bloque de rendimiento en ciudad con
+shaders de reemplazo optimizados, y añade Frame Warp experimental con integración en XeFG 2x para el giro de
+cámara). Incluye fidelidad gráfica, los efectos
 opcionales con variantes rápidas del pase final, la densidad de multitud y tráfico, Joshua Menu (F2), la apertura
 con mando y la limpieza del menú F10. Las notas de versión se publican en español; consulta
 [docs/releases.md](docs/releases.md).

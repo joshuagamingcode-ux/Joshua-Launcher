@@ -110,7 +110,7 @@ fn metadata() {
     res.set_icon("assets/icono.ico")
         .set("ProductName", "Joshua Launcher")
         .set("FileDescription", "Joshua Launcher: runs Xbox Series titles on Windows")
-        .set("CompanyName", "Josue Pascual")
+        .set("CompanyName", "Joshua Launcher")
         .set("LegalCopyright", "GPL-3.0-or-later")
         .set("OriginalFilename", "JoshuaLauncher.exe")
         .set("InternalName", "JoshuaLauncher")

@@ -565,6 +565,7 @@ pub(crate) fn tag(
     hudless: &ID3D12Resource,
     hudless_state: D3D12_RESOURCE_STATES,
     size: [u32; 2],
+    inputs: Option<crate::dlssfg::XefgInputs>,
 ) -> Option<[ID3D12Resource; 2]> {
     let mut running = held();
     let r = running.as_mut()?;
@@ -577,7 +578,7 @@ pub(crate) fn tag(
             (api.xell_marker)(r.xell, id, marker);
         }
     }
-    let Some(input) = crate::dlssfg::take_for_xefg() else {
+    let Some(input) = inputs else {
         r.meter.untagged += 1;
         set_enabled(api, r, false);
         return None;

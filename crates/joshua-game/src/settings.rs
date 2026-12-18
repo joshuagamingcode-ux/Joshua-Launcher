@@ -35,6 +35,8 @@ pub enum Target {
     Reflex,
     /// AMD Radeon Anti-Lag 2 (`joshua_gpu::antilag`): 0 off, 1 on.
     AntiLag2,
+    /// Late camera reprojection (`joshua_gpu::framewarp`): 0 off, 1 on.
+    FrameWarp,
     /// What answers the title's upscaler (`joshua_gpu::dlss`): 0 the
     /// title's own, 1 DLSS, 2 FSR.
     Upscaler,
@@ -91,6 +93,7 @@ impl Target {
             Target::HudScale => Some("100%"),
             Target::Reflex => Some("on"),
             Target::AntiLag2 => Some("off"),
+            Target::FrameWarp => Some("off"),
             Target::FrameGeneration => Some("off"),
             Target::FrameGenerator => Some("DLSS where the card has it, else FSR"),
             Target::TextureDetail => Some("full"),
@@ -110,6 +113,7 @@ impl Target {
             Target::UpscalerScale
             | Target::Reflex
             | Target::AntiLag2
+            | Target::FrameWarp
             | Target::Upscaler
             | Target::Sharpening
             | Target::HudPlacement
@@ -472,6 +476,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("off", 0.0), c("on", 1.0)],
         when: When::Now,
         env: Some("LARP_ANTILAG2"),
+    },
+    Setting {
+        key: "frame_warp",
+        page: Page::Picture,
+        label: "Frame Warp (experimental)",
+        about: "Our own late reprojection: just before a frame is shown, the scene is turned toward the camera predicted for the next frame, so turning the view with the right stick or mouse shows sooner. With XeFG 2x the camera, depth and motion vectors XeFG receives are warped too, so generated frames come from the already-advanced frame. It does not move the interface and needs its own planes. Off with generators other than XeFG.",
+        target: Target::FrameWarp,
+        choices: SWITCH,
+        when: When::Now,
+        env: Some("LARP_FRAME_WARP"),
     },
     Setting {
         key: "texture_detail",
